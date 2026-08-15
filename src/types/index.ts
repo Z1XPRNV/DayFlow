@@ -31,6 +31,7 @@ export interface Task {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  order?: number;
 }
 
 // ===== Habits =====
@@ -98,6 +99,16 @@ export interface TimeBlock {
 }
 
 // ===== Focus =====
+export type FocusTimerStatus = 'idle' | 'running' | 'paused' | 'completed';
+
+export interface ActiveTimerState {
+  status: FocusTimerStatus;
+  duration: number; // in seconds (e.g. 25 * 60)
+  startTimestamp: number | null; // Date.now() when running
+  elapsedBeforePause: number; // seconds accumulated before pause/resume
+  linkedTaskId: string | null;
+}
+
 export interface FocusSession {
   id: string;
   duration: number;      // planned duration in minutes
@@ -105,6 +116,8 @@ export interface FocusSession {
   linkedTaskId: string | null;
   linkedGoalId: string | null;
   completedAt: string;
+  status?: 'completed' | 'interrupted';
+  taskTitle?: string;
 }
 
 // ===== Analytics (derived) =====

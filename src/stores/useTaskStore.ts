@@ -10,6 +10,9 @@ interface TaskState {
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
   toggleComplete: (id: string) => void;
+  setTasks: (tasks: Task[]) => void;
+  reorderTasks: (activeId: string, overId: string) => void;
+  moveTask: (taskId: string, targetStatus: TaskStatus, targetIndex?: number) => void;
   getTasksByStatus: (status: TaskStatus) => Task[];
   getTasksForToday: () => Task[];
   searchTasks: (query: string) => Task[];
@@ -24,7 +27,7 @@ export const useTaskStore = create<TaskState>()(
       tasks: [],
       addTask: (task) =>
         set((state) => ({
-          tasks: [...state.tasks, task],
+          tasks: [...state.tasks, { ...task, order: task.order ?? state.tasks.length }],
         })),
       updateTask: (id, updates) =>
         set((state) => ({
@@ -51,6 +54,46 @@ export const useTaskStore = create<TaskState>()(
             return t;
           }),
         })),
+      setTasks: (tasks) => set({ tasks }),
+      reorderTasks: (activeId, overId) =>
+        set((state) => {
+          const oldIndex = state.tasks.findIndex((t) => t.id === activeId);
+          const newIndex = state.tasks.findIndex((t) => t.id === overId);
+          if (oldIndex === -1 || newIndex === -1) return state;
+
+          const newTasks = [...state.tasks];
+          const [movedTask] = newTasks.splice(oldIndex, 1);
+          newTasks.splice(newIndex, 0, movedTask);
+          return { tasks: newTasks };
+        }),
+      moveTask: (taskId, targetStatus, targetIndex) =>
+        set((state) => {
+          const task = state.tasks.find((t) => t.id === taskId);
+          if (!task) return state;
+
+          const isCompleted = targetStatus === 'done';
+          const updatedTask: Task = {
+            ...task,
+            status: targetStatus,
+            completedAt: isCompleted ? (task.completedAt || new Date().toISOString()) : null,
+            updatedAt: new Date().toISOString(),
+          };
+
+          const remainingTasks = state.tasks.filter((t) => t.id !== taskId);
+          
+          if (targetIndex === undefined) {
+            return { tasks: [...remainingTasks, updatedTask] };
+          }
+
+          // Insert relative to tasks in the target status
+          const targetStatusTasks = remainingTasks.filter((t) => t.status === targetStatus);
+          const otherTasks = remainingTasks.filter((t) => t.status !== targetStatus);
+
+          const clampedIndex = Math.max(0, Math.min(targetIndex, targetStatusTasks.length));
+          targetStatusTasks.splice(clampedIndex, 0, updatedTask);
+
+          return { tasks: [...otherTasks, ...targetStatusTasks] };
+        }),
       getTasksByStatus: (status) => {
         return get().tasks.filter((t) => t.status === status);
       },

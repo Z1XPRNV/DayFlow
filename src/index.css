@@ -3,31 +3,31 @@
 @import "tailwindcss";
 
 :root {
-  /* Background layers */
-  --bg: #0c0c14;
-  --bg-subtle: #0f0f1a;
+  /* Background layers - Neutral charcoal */
+  --bg: #0c0c12;
+  --bg-subtle: #101018;
   --surface: #141420;
-  --surface-raised: #1b1b28;
-  --surface-overlay: #20202f;
+  --surface-raised: #1a1a28;
+  --surface-overlay: #222234;
   
   /* Borders - VERY subtle */
-  --border: rgba(255,255,255,0.07);
-  --border-strong: rgba(255,255,255,0.13);
+  --border: rgba(255,255,255,0.08);
+  --border-strong: rgba(255,255,255,0.14);
   --border-focus: rgba(124,109,248,0.6);
   
   /* Text hierarchy */
-  --text-primary: #e2e2ec;
-  --text-secondary: #888898;
-  --text-tertiary: #515165;
-  --text-inverse: #0c0c14;
+  --text-primary: #e8e8f2;
+  --text-secondary: #9090a2;
+  --text-tertiary: #58586c;
+  --text-inverse: #0c0c12;
   
-  /* Accent - violet, used sparingly */
+  /* Accent - violet, used with purpose */
   --accent: #7c6df8;
-  --accent-hover: #8a7cf9;
+  --accent-hover: #8e80f9;
   --accent-dim: rgba(124,109,248,0.12);
-  --accent-dim-hover: rgba(124,109,248,0.2);
+  --accent-dim-hover: rgba(124,109,248,0.22);
   
-  /* Semantic colors - muted */
+  /* Semantic colors - refined & readable */
   --success: #34d399;
   --success-dim: rgba(52,211,153,0.12);
   --warning: #fbbf24;
@@ -49,9 +49,9 @@
   --radius-xl: 16px;
   
   /* Shadows - subtle only */
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
-  --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.35);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.45);
   
   /* Transitions */
   --t-fast: 120ms ease;
@@ -59,7 +59,7 @@
 }
 
 html {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -115,7 +115,7 @@ body {
 
 .app-content {
   flex: 1;
-  padding: 28px 32px;
+  padding: 24px 32px;
   overflow-y: auto;
 }
 
@@ -127,7 +127,7 @@ body {
 }
 
 .slide-up {
-  animation: slide-up 250ms ease forwards;
+  animation: slide-up 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes slide-up {
@@ -142,7 +142,7 @@ body {
 }
 
 .fade-in {
-  animation: fade-in 200ms ease forwards;
+  animation: fade-in 180ms ease forwards;
 }
 
 @keyframes fade-in {
@@ -151,5 +151,32 @@ body {
   }
   to {
     opacity: 1;
+  }
+}
+
+.check-pop {
+  animation: check-pop 250ms cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

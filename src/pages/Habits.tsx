@@ -27,7 +27,8 @@ import {
 import { nanoid } from 'nanoid';
 import { format, subDays, isSameDay } from 'date-fns';
 
-
+import { PageShell } from '../components/layout/PageShell';
+import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
@@ -68,9 +69,14 @@ export default function Habits() {
     targetDays: [0, 1, 2, 3, 4, 5, 6],
   });
 
-  const handleToggleToday = (id: string) => {
-    const todayStr = new Date().toISOString().split('T')[0];
-    toggleCompletion(id, todayStr);
+  const weekDates = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => subDays(new Date(), 6 - i));
+  }, []);
+
+  const handleToggleDate = (habitId: string, date: Date, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const dateStr = format(date, 'yyyy-MM-dd');
+    toggleCompletion(habitId, dateStr);
   };
 
   const openAddModal = () => {
@@ -152,108 +158,137 @@ export default function Habits() {
   const bestStreak = habitsWithStats.length > 0 ? Math.max(...habitsWithStats.map(h => h.bestStreak)) : 0;
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Habits</h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">Build consistent routines</p>
-        </div>
-        <Button onClick={openAddModal} icon={<Plus className="w-4 h-4" />}>
-          Add Habit
+    <PageShell
+      title="Habits"
+      subtitle="Build and maintain consistent daily routines"
+      actions={
+        <Button onClick={openAddModal} size="sm" icon={<Plus className="w-4 h-4" />}>
+          New Habit
         </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-8 py-3 mb-5 border-b border-[var(--border)]">
-        <div>
-          <p className="text-xl font-semibold text-[var(--text-primary)]">{totalHabits}</p>
-          <p className="text-xs text-[var(--text-secondary)]">habits</p>
+      }
+    >
+      {/* Overview Metric Strip */}
+      <div className="grid grid-cols-3 gap-px bg-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden mb-6">
+        <div className="bg-[var(--surface)] p-4">
+          <p className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">{totalHabits}</p>
+          <p className="text-xs text-[var(--text-tertiary)] mt-1">Total Habits</p>
         </div>
-        <div>
-          <p className="text-xl font-semibold text-[var(--text-primary)]">{completedToday}</p>
-          <p className="text-xs text-[var(--text-secondary)]">done today</p>
+        <div className="bg-[var(--surface)] p-4">
+          <p className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">{completedToday}/{totalHabits}</p>
+          <p className="text-xs text-[var(--text-tertiary)] mt-1">Completed Today</p>
         </div>
-        <div>
-          <p className="text-xl font-semibold text-[var(--text-primary)]">{bestStreak}</p>
-          <p className="text-xs text-[var(--text-secondary)]">best streak</p>
+        <div className="bg-[var(--surface)] p-4">
+          <p className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] flex items-center gap-1">
+            <Flame className="w-4 h-4 text-amber-400 inline" />
+            {bestStreak}
+            <span className="text-xs font-normal text-[var(--text-tertiary)]">days</span>
+          </p>
+          <p className="text-xs text-[var(--text-tertiary)] mt-1">Best Streak</p>
         </div>
       </div>
 
       {habitsWithStats.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <CalendarDays className="w-12 h-12 text-[var(--text-tertiary)] mb-4" />
-          <p className="text-[var(--text-primary)] font-medium mb-1">No habits yet</p>
-          <p className="text-sm text-[var(--text-secondary)] mb-6">Start building a new habit today.</p>
-          <Button onClick={openAddModal}>Create Habit</Button>
-        </div>
+        <Card className="py-20 text-center">
+          <div className="flex flex-col items-center justify-center">
+            <CalendarDays className="w-12 h-12 text-[var(--text-tertiary)] mb-4" />
+            <p className="text-[var(--text-primary)] font-medium mb-1">No habits yet</p>
+            <p className="text-sm text-[var(--text-secondary)] mb-6">Start building a new habit today.</p>
+            <Button onClick={openAddModal}>Create Habit</Button>
+          </div>
+        </Card>
       ) : (
-        <div className="divide-y divide-[var(--border)]">
-          {habitsWithStats.map(habit => {
-            const Icon = getIcon(habit.icon);
-            return (
-              <div 
-                key={habit.id}
-                className="flex items-center gap-4 py-3.5 group hover:bg-[var(--surface)] px-3 rounded-[var(--radius)] -mx-3 transition-colors cursor-pointer"
-                onClick={() => setDetailHabit(habit)}
-              >
+        <Card padding="none" className="overflow-hidden">
+          <div className="divide-y divide-[var(--border)]">
+            {habitsWithStats.map(habit => {
+              const Icon = getIcon(habit.icon);
+              return (
                 <div 
-                  className="h-8 w-8 rounded-full flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: `${habit.color}26`, color: `${habit.color}B3` }}
+                  key={habit.id}
+                  className="flex items-center gap-3 sm:gap-4 py-3.5 px-4 sm:px-5 group hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                  onClick={() => setDetailHabit(habit)}
                 >
-                  <Icon className="w-4 h-4" />
-                </div>
-                
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-[var(--text-primary)] truncate">{habit.name}</p>
-                    <button
-                      className="opacity-0 group-hover:opacity-100 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-all p-1"
-                      onClick={(e) => { e.stopPropagation(); openEditModal(habit); }}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
+                  {/* Habit Icon */}
+                  <div 
+                    className="h-9 w-9 rounded-full flex items-center justify-center shrink-0 shadow-xs"
+                    style={{ backgroundColor: `${habit.color}22`, color: habit.color }}
+                  >
+                    <Icon className="w-4.5 h-4.5" />
                   </div>
-                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">
-                    {habit.currentStreak > 0 ? `${habit.currentStreak} day streak` : "Start today"}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0 hidden sm:flex px-4">
-                  {habit.weeklyCompletions.map((completed, i) => (
-                    <div key={i} className="flex flex-col items-center gap-1">
-                      <span className="text-[9px] font-medium text-[var(--text-tertiary)]">
-                        {DAYS_SHORT[i].charAt(0)}
-                      </span>
-                      <div 
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full transition-colors",
-                          completed ? "bg-[var(--accent)]" : 
-                          i === new Date().getDay() ? "border border-[var(--accent)] bg-transparent" : "bg-[var(--border-strong)]"
-                        )}
-                        style={completed ? { backgroundColor: habit.color || 'var(--accent)' } : {}}
-                      />
+                  
+                  {/* Habit Info */}
+                  <div className="flex-1 min-w-0 pr-2">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium text-[var(--text-primary)] truncate">{habit.name}</p>
+                      <button
+                        className="opacity-0 group-hover:opacity-100 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-all p-1"
+                        onClick={(e) => { e.stopPropagation(); openEditModal(habit); }}
+                        title="Edit habit"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                  ))}
-                </div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-xs text-[var(--text-tertiary)]">
+                        {habit.currentStreak > 0 ? `${habit.currentStreak} day streak` : "Start today"}
+                      </span>
+                      <span className="text-[10px] text-[var(--text-tertiary)]">·</span>
+                      <span className="text-[11px] text-[var(--text-tertiary)] capitalize">{habit.frequency}</span>
+                    </div>
+                  </div>
 
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleToggleToday(habit.id);
-                  }}
-                  className={cn(
-                    "shrink-0 flex items-center justify-center h-7 w-7 rounded-full border transition-colors",
-                    habit.completedToday 
-                      ? "bg-[var(--accent-dim)] border-[var(--accent)] text-[var(--accent)]" 
-                      : "border-[var(--border-strong)] text-[var(--text-tertiary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                  )}
-                  style={habit.completedToday ? { backgroundColor: `${habit.color}1F`, borderColor: habit.color, color: habit.color } : {}}
-                >
-                  {habit.completedToday && <Check className="w-4 h-4" />}
-                </button>
-              </div>
-            );
-          })}
-        </div>
+                  {/* 7-Day Interactive Dots */}
+                  <div className="flex items-center gap-1 shrink-0 px-1 sm:px-3">
+                    {weekDates.map((date, i) => {
+                      const dateStr = format(date, 'yyyy-MM-dd');
+                      const isDone = completions.some(c => c.habitId === habit.id && c.date === dateStr);
+                      const isDateToday = isSameDay(date, new Date());
+
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={(e) => handleToggleDate(habit.id, date, e)}
+                          title={`${format(date, 'EEEE, MMM d')}: ${isDone ? 'Completed' : 'Incomplete'}`}
+                          className="flex flex-col items-center gap-1 w-7 sm:w-8 py-1 rounded-[var(--radius-sm)] hover:bg-[var(--surface)] transition-colors focus:outline-none"
+                        >
+                          <span className="text-[9px] font-medium text-[var(--text-tertiary)] uppercase">
+                            {format(date, 'EEE').charAt(0)}
+                          </span>
+                          <div 
+                            className={cn(
+                              "w-3.5 h-3.5 rounded-full transition-all duration-150 flex items-center justify-center",
+                              isDone ? "check-pop" : "",
+                              !isDone && isDateToday ? "border-2 border-[var(--accent)] bg-transparent" : "",
+                              !isDone && !isDateToday ? "bg-[var(--border-strong)]/60 hover:bg-[var(--text-tertiary)]" : ""
+                            )}
+                            style={isDone ? { backgroundColor: habit.color || 'var(--accent)' } : {}}
+                          >
+                            {isDone && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Big Today Toggle */}
+                  <button
+                    onClick={(e) => handleToggleDate(habit.id, new Date(), e)}
+                    title={habit.completedToday ? "Mark as incomplete" : "Complete for today"}
+                    className={cn(
+                      "shrink-0 flex items-center justify-center h-8 w-8 rounded-full border transition-all duration-150 ml-1",
+                      habit.completedToday 
+                        ? "border-transparent text-white check-pop shadow-xs" 
+                        : "border-[var(--border-strong)] text-[var(--text-tertiary)] hover:border-[var(--accent)] hover:text-[var(--accent)] bg-[var(--surface)]"
+                    )}
+                    style={habit.completedToday ? { backgroundColor: habit.color || 'var(--accent)' } : {}}
+                  >
+                    <Check className={cn("w-4 h-4 transition-transform", habit.completedToday ? "scale-100" : "scale-75 opacity-40")} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
       )}
 
       {/* Detail Modal */}
@@ -266,52 +301,52 @@ export default function Habits() {
         {detailHabit && (() => {
           const DetailIcon = getIcon(detailHabit.icon);
           return (
-            <div className="space-y-8 p-1">
+            <div className="space-y-6 pt-1">
               <div className="flex justify-between items-center">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3.5">
                   <div 
-                    className="w-12 h-12 rounded-full flex items-center justify-center shadow-sm"
+                    className="w-11 h-11 rounded-full flex items-center justify-center shadow-xs"
                     style={{ backgroundColor: `${detailHabit.color}26`, color: detailHabit.color }}
                   >
-                    <DetailIcon className="w-6 h-6" />
+                    <DetailIcon className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{detailHabit.name}</h2>
-                    <p className="text-sm text-[var(--text-secondary)] capitalize">{detailHabit.frequency} Habit</p>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">{detailHabit.name}</h2>
+                    <p className="text-xs text-[var(--text-secondary)] capitalize">{detailHabit.frequency} Habit</p>
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden">
-                <div className="bg-[var(--surface)] p-4 flex flex-col items-center justify-center text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden">
+                <div className="bg-[var(--surface)] p-3.5 flex flex-col items-center justify-center text-center">
                   <Flame className="w-4 h-4 text-orange-400 mb-1" />
                   <span className="text-xl font-semibold text-[var(--text-primary)]">{detailHabit.currentStreak}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Current</span>
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Current Streak</span>
                 </div>
-                <div className="bg-[var(--surface)] p-4 flex flex-col items-center justify-center text-center">
+                <div className="bg-[var(--surface)] p-3.5 flex flex-col items-center justify-center text-center">
                   <Trophy className="w-4 h-4 text-amber-400 mb-1" />
                   <span className="text-xl font-semibold text-[var(--text-primary)]">{detailHabit.bestStreak}</span>
-                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Best</span>
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Best Streak</span>
                 </div>
-                <div className="bg-[var(--surface)] p-4 flex flex-col items-center justify-center text-center">
+                <div className="bg-[var(--surface)] p-3.5 flex flex-col items-center justify-center text-center">
                   <Target className="w-4 h-4 text-indigo-400 mb-1" />
                   <span className="text-xl font-semibold text-[var(--text-primary)]">
                     {Math.round(detailHabit.completionPercentage)}%
                   </span>
-                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Completion</span>
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">30-Day Rate</span>
                 </div>
-                <div className="bg-[var(--surface)] p-4 flex flex-col items-center justify-center text-center">
+                <div className="bg-[var(--surface)] p-3.5 flex flex-col items-center justify-center text-center">
                   <Activity className="w-4 h-4 text-emerald-400 mb-1" />
                   <span className="text-xl font-semibold text-[var(--text-primary)]">
                     {completions.filter(c => c.habitId === detailHabit.id).length}
                   </span>
-                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Total</span>
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Total Logs</span>
                 </div>
               </div>
 
               <div>
-                <h3 className="text-sm font-semibold text-[var(--text-secondary)] mb-4">Last 30 Days</h3>
-                <div className="flex flex-wrap gap-2">
+                <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-3">Last 30 Days Activity</h3>
+                <div className="flex flex-wrap gap-1.5 p-3 bg-[var(--surface)] rounded-[var(--radius-lg)] border border-[var(--border)]">
                   {last30Days.map((date, i) => {
                     const dateStr = format(date, 'yyyy-MM-dd');
                     const isCompleted = completions.some(c => c.habitId === detailHabit.id && c.date === dateStr);
@@ -320,11 +355,11 @@ export default function Habits() {
                     return (
                       <div 
                         key={i}
-                        title={format(date, 'MMM d, yyyy')}
+                        title={`${format(date, 'MMM d, yyyy')}: ${isCompleted ? 'Completed' : 'Missed'}`}
                         className={cn(
-                          "w-4 h-4 rounded-sm transition-all",
+                          "w-4.5 h-4.5 rounded-xs transition-all",
                           isToday && "ring-1 ring-offset-1 ring-[var(--accent)] ring-offset-[var(--bg)]",
-                          isCompleted ? "opacity-100" : "bg-[var(--surface-raised)]"
+                          isCompleted ? "opacity-100" : "bg-[var(--surface-overlay)]"
                         )}
                         style={isCompleted ? { backgroundColor: detailHabit.color } : {}}
                       />
@@ -344,17 +379,17 @@ export default function Habits() {
         title={editingHabit ? "Edit Habit" : "New Habit"}
         size="md"
       >
-        <div className="space-y-6 pt-2">
+        <div className="space-y-5 pt-1">
           <Input
             label="Habit Name"
-            placeholder="e.g. Read 10 pages, Drink water..."
+            placeholder="e.g. Morning Meditation, Read 20 pages..."
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             autoFocus
           />
 
           <div>
-            <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase block mb-3">Frequency</label>
+            <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Frequency</label>
             <div className="flex flex-wrap gap-2">
               {HABIT_FREQUENCIES.map(freq => (
                 <button
@@ -364,7 +399,7 @@ export default function Habits() {
                   className={cn(
                     "px-3 py-1.5 text-xs rounded-[var(--radius)] transition-colors border",
                     formData.frequency === freq.value 
-                      ? "bg-[var(--accent-dim)] text-[var(--accent)] border-[var(--accent)]" 
+                      ? "bg-[var(--accent-dim)] text-[var(--accent)] border-[var(--accent)] font-medium" 
                       : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                   )}
                 >
@@ -376,7 +411,7 @@ export default function Habits() {
 
           {formData.frequency === 'custom' && (
             <div>
-              <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase block mb-3">Select Days</label>
+              <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Target Days</label>
               <div className="flex gap-2">
                 {DAYS_SHORT.map((day, i) => (
                   <button
@@ -398,8 +433,8 @@ export default function Habits() {
           )}
 
           <div>
-            <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase block mb-3">Color</label>
-            <div className="flex flex-wrap gap-2">
+            <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Color</label>
+            <div className="flex flex-wrap gap-2.5">
               {HABIT_COLORS.map(color => (
                 <button
                   key={color}
@@ -407,7 +442,7 @@ export default function Habits() {
                   onClick={() => setFormData({ ...formData, color })}
                   className={cn(
                     "w-6 h-6 rounded-full transition-all",
-                    formData.color === color ? "ring-2 ring-offset-2 ring-[var(--accent)] ring-offset-[var(--bg)] scale-110" : "hover:scale-110"
+                    formData.color === color ? "ring-2 ring-offset-2 ring-[var(--accent)] ring-offset-[var(--bg)] scale-110" : "hover:scale-105 opacity-80 hover:opacity-100"
                   )}
                   style={{ backgroundColor: color }}
                 />
@@ -416,8 +451,8 @@ export default function Habits() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-[var(--text-secondary)] uppercase block mb-3">Icon</label>
-            <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-h-48 overflow-y-auto p-1 custom-scrollbar">
+            <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Icon</label>
+            <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-h-40 overflow-y-auto p-1 custom-scrollbar">
               {HABIT_ICONS.map(iconName => {
                 const IconComponent = getIcon(iconName);
                 return (
@@ -428,30 +463,30 @@ export default function Habits() {
                     className={cn(
                       "p-2 rounded-[var(--radius)] flex items-center justify-center transition-colors",
                       formData.icon === iconName 
-                        ? "bg-[var(--accent-dim)] text-[var(--accent)]" 
+                        ? "bg-[var(--accent-dim)] text-[var(--accent)] ring-1 ring-[var(--accent)]" 
                         : "text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
                     )}
                   >
-                    <IconComponent className="w-5 h-5" />
+                    <IconComponent className="w-4.5 h-4.5" />
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-6 mt-6 border-t border-[var(--border)]">
+          <div className="flex items-center justify-between pt-4 mt-2 border-t border-[var(--border)]">
             {editingHabit ? (
               <Button variant="danger" onClick={() => setIsDeleteDialogOpen(true)} size="sm">
                 Delete
               </Button>
             ) : (
-              <div></div>
+              <div />
             )}
             
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-              <Button onClick={handleSaveHabit} disabled={!formData.name.trim()}>
-                {editingHabit ? 'Save' : 'Create Habit'}
+              <Button variant="secondary" onClick={() => setIsModalOpen(false)} size="sm">Cancel</Button>
+              <Button onClick={handleSaveHabit} disabled={!formData.name.trim()} size="sm">
+                {editingHabit ? 'Save Changes' : 'Create Habit'}
               </Button>
             </div>
           </div>
@@ -463,8 +498,8 @@ export default function Habits() {
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={handleDelete}
         title="Delete Habit"
-        message="Are you sure you want to delete this habit? All history will be lost."
+        message="Are you sure you want to delete this habit? All recorded history will be permanently deleted."
       />
-    </div>
+    </PageShell>
   );
 }

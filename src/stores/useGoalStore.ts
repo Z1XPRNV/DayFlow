@@ -25,9 +25,21 @@ export const useGoalStore = create<GoalState>()(
         })),
       updateGoal: (id, updates) =>
         set((state) => ({
-          goals: state.goals.map((g) =>
-            g.id === id ? { ...g, ...updates, updatedAt: new Date().toISOString() } : g
-          ),
+          goals: state.goals.map((g) => {
+            if (g.id === id) {
+              const updated = { ...g, ...updates, updatedAt: new Date().toISOString() };
+              if (updated.milestones && updated.milestones.length > 0) {
+                const allDone = updated.milestones.every((m) => m.completed);
+                if (allDone && updated.status !== 'completed') {
+                  updated.status = 'completed';
+                } else if (!allDone && updated.status === 'completed') {
+                  updated.status = 'active';
+                }
+              }
+              return updated;
+            }
+            return g;
+          }),
         })),
       deleteGoal: (id) =>
         set((state) => ({
@@ -37,13 +49,24 @@ export const useGoalStore = create<GoalState>()(
         set((state) => ({
           goals: state.goals.map((g) => {
             if (g.id === goalId) {
+              const newMilestones = g.milestones.map((m) =>
+                m.id === milestoneId
+                  ? { ...m, completed: !m.completed, completedAt: m.completed ? null : new Date().toISOString() }
+                  : m
+              );
+              
+              const allDone = newMilestones.length > 0 && newMilestones.every((m) => m.completed);
+              let newStatus = g.status;
+              if (allDone) {
+                newStatus = 'completed';
+              } else if (g.status === 'completed' && !allDone) {
+                newStatus = 'active';
+              }
+
               return {
                 ...g,
-                milestones: g.milestones.map((m) =>
-                  m.id === milestoneId
-                    ? { ...m, completed: !m.completed, completedAt: m.completed ? null : new Date().toISOString() }
-                    : m
-                ),
+                milestones: newMilestones,
+                status: newStatus,
                 updatedAt: new Date().toISOString(),
               };
             }
