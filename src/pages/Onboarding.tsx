@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { nanoid } from 'nanoid';
 import { useAppStore } from '../stores/useAppStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { useHabitStore } from '../stores/useHabitStore';
 import { useGoalStore } from '../stores/useGoalStore';
 import { cn } from '../lib/utils';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 
 const ENERGY_PATTERNS = [
   { value: 'morning' as const, label: 'Morning Lark', desc: 'Most productive before noon' },
@@ -25,7 +26,8 @@ const HABIT_COLORS = ['#7c6df8', '#34d399', '#60a5fa', '#f59e0b', '#ec4899', '#8
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const { updateProfile, completeOnboarding } = useAppStore();
+  const { updateProfile: updateLocalProfile, completeOnboarding } = useAppStore();
+  const { user, profile: authProfile, updateProfile: updateAuthProfile } = useAuthStore();
   const habitStore = useHabitStore();
   const goalStore = useGoalStore();
 
@@ -37,36 +39,69 @@ export default function Onboarding() {
   const [energyPattern, setEnergyPattern] = useState<'morning' | 'afternoon' | 'evening' | 'night'>('morning');
   const [selectedHabits, setSelectedHabits] = useState<string[]>([]);
 
+  useEffect(() => {
+    if (authProfile?.display_name) {
+      setName(authProfile.display_name);
+    } else if (user?.user_metadata?.display_name) {
+      setName(user.user_metadata.display_name);
+    }
+    if (authProfile?.working_hours_start) setWorkStart(authProfile.working_hours_start);
+    if (authProfile?.working_hours_end) setWorkEnd(authProfile.working_hours_end);
+    if (authProfile?.energy_pattern) setEnergyPattern(authProfile.energy_pattern as any);
+  }, [authProfile, user]);
+
   const totalSteps = 5;
 
-  const handleSkip = () => {
-    updateProfile({
-      name: 'Kristoffer',
-      primaryGoal: 'Build better habits and stay in flow',
+  const handleSkip = async () => {
+    const defaultName = name.trim() || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+    
+    updateLocalProfile({
+      name: defaultName,
+      primaryGoal: '',
       workingHoursStart: '09:00',
       workingHoursEnd: '17:30',
       energyPattern: 'morning',
       habitsToBuild: [],
     });
+
+    await updateAuthProfile({
+      display_name: defaultName,
+      working_hours_start: '09:00',
+      working_hours_end: '17:30',
+      energy_pattern: 'morning',
+      onboarding_completed: true,
+    });
+
     completeOnboarding();
     navigate('/');
   };
 
-  const handleComplete = () => {
-    updateProfile({
-      name: name.trim() || 'Kristoffer',
-      primaryGoal: primaryGoal.trim() || 'Build better habits and stay in flow',
+  const handleComplete = async () => {
+    const finalName = name.trim() || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+
+    updateLocalProfile({
+      name: finalName,
+      primaryGoal: primaryGoal.trim(),
       workingHoursStart: workStart,
       workingHoursEnd: workEnd,
       energyPattern,
       habitsToBuild: selectedHabits,
     });
 
+    await updateAuthProfile({
+      display_name: finalName,
+      working_hours_start: workStart,
+      working_hours_end: workEnd,
+      energy_pattern: energyPattern,
+      onboarding_completed: true,
+    });
+
     // Create ONLY the habits selected by the user
     if (selectedHabits.length > 0) {
-      selectedHabits.forEach((habitTitle, idx) => {
-        habitStore.addHabit({
-          id: nanoid(8),
+      for (let idx = 0; idx < selectedHabits.length; idx++) {
+        const habitTitle = selectedHabits[idx];
+        await habitStore.addHabit({
+          id: nanoid(10),
           name: habitTitle,
           icon: HABIT_ICONS[idx % HABIT_ICONS.length],
           color: HABIT_COLORS[idx % HABIT_COLORS.length],
@@ -74,21 +109,21 @@ export default function Onboarding() {
           targetDays: [0, 1, 2, 3, 4, 5, 6],
           createdAt: new Date().toISOString(),
         });
-      });
+      }
     }
 
     // Create ONLY the goal entered by the user
     if (primaryGoal.trim()) {
-      goalStore.addGoal({
-        id: nanoid(8),
+      await goalStore.addGoal({
+        id: nanoid(10),
         title: primaryGoal.trim(),
         description: 'Primary objective set during onboarding',
         category: 'personal',
         targetDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         status: 'active',
         milestones: [
-          { id: nanoid(6), title: 'Define first key milestone', completed: false, completedAt: null },
-          { id: nanoid(6), title: 'Establish daily execution cadence', completed: false, completedAt: null },
+          { id: nanoid(8), title: 'Define first milestone', completed: false, completedAt: null },
+          { id: nanoid(8), title: 'Establish daily execution routine', completed: false, completedAt: null },
         ],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -131,141 +166,199 @@ export default function Onboarding() {
 
       <div className="w-full max-w-lg flex flex-col">
         
+        {/* Progress indicators */}
         <div className="flex gap-1.5 mb-10">
           {Array.from({ length: totalSteps }).map((_, i) => (
             <div
               key={i}
               className={cn(
                 "h-1 flex-1 rounded-full transition-all duration-300",
-                i === step ? "bg-[var(--accent)]" : i < step ? "bg-[var(--accent)]/50" : "bg-[var(--border-strong)]"
+                i <= step ? "bg-[var(--accent)]" : "bg-[var(--border)]"
               )}
             />
           ))}
         </div>
 
-        <div key={step} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-          
-          {step === 0 && (
-            <div className="space-y-8">
-              <h1 className="text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-                Welcome to DayFlow. What should we call you?
+        {/* Step 0: Name */}
+        {step === 0 && (
+          <div className="space-y-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent)] mb-2">Step 1 of {totalSteps}</p>
+              <h1 className="text-3xl sm:text-4xl font-light text-[var(--text-primary)] tracking-tight">
+                What should we call you?
               </h1>
-              <input
-                type="text"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="Your name"
-                autoFocus
-                className="bg-transparent border-0 border-b border-[var(--border-strong)] focus:border-[var(--accent)] text-2xl font-medium outline-none py-2 w-full text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]"
-              />
+              <p className="text-sm text-[var(--text-secondary)] mt-2">
+                This helps DayFlow personalize your daily briefings and greetings.
+              </p>
             </div>
-          )}
 
-          {step === 1 && (
-            <div className="space-y-8">
-              <h1 className="text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-                What is your primary focus?
+            <input
+              type="text"
+              autoFocus
+              value={name}
+              onChange={e => setName(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && next()}
+              placeholder="Your name"
+              className="w-full text-2xl font-normal bg-transparent border-b border-[var(--border-strong)] focus:border-[var(--accent)] outline-none py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors"
+            />
+          </div>
+        )}
+
+        {/* Step 1: Primary Goal */}
+        {step === 1 && (
+          <div className="space-y-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent)] mb-2">Step 2 of {totalSteps}</p>
+              <h1 className="text-3xl sm:text-4xl font-light text-[var(--text-primary)] tracking-tight">
+                What is your main objective right now?
               </h1>
-              <input
-                type="text"
-                value={primaryGoal}
-                onChange={e => setPrimaryGoal(e.target.value)}
-                placeholder="e.g. Build habits & ship projects"
-                autoFocus
-                className="bg-transparent border-0 border-b border-[var(--border-strong)] focus:border-[var(--accent)] text-2xl font-medium outline-none py-2 w-full text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]"
-              />
+              <p className="text-sm text-[var(--text-secondary)] mt-2">
+                Define the high-impact outcome you want to stay focused on this quarter.
+              </p>
             </div>
-          )}
 
-          {step === 2 && (
-            <div className="space-y-8">
-              <h1 className="text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
+            <input
+              type="text"
+              autoFocus
+              value={primaryGoal}
+              onChange={e => setPrimaryGoal(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && next()}
+              placeholder="e.g., Launch version 2.0 or Master TypeScript"
+              className="w-full text-2xl font-normal bg-transparent border-b border-[var(--border-strong)] focus:border-[var(--accent)] outline-none py-2 text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] transition-colors"
+            />
+          </div>
+        )}
+
+        {/* Step 2: Working Hours */}
+        {step === 2 && (
+          <div className="space-y-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent)] mb-2">Step 3 of {totalSteps}</p>
+              <h1 className="text-3xl sm:text-4xl font-light text-[var(--text-primary)] tracking-tight">
                 When do you typically work?
               </h1>
-              <div className="flex items-center gap-4">
+              <p className="text-sm text-[var(--text-secondary)] mt-2">
+                DayFlow aligns your calendar blocks and score around your working window.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div>
+                <label className="text-xs font-medium text-[var(--text-tertiary)] block mb-1.5">Start Time</label>
                 <input
                   type="time"
                   value={workStart}
                   onChange={e => setWorkStart(e.target.value)}
-                  className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius)] text-lg font-medium text-[var(--text-primary)] px-3 py-2 outline-none focus:border-[var(--accent)]"
+                  className="w-full bg-[var(--surface-raised)] border border-[var(--border)] rounded-[var(--radius)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors"
                 />
-                <span className="text-sm font-medium text-[var(--text-tertiary)]">to</span>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-[var(--text-tertiary)] block mb-1.5">End Time</label>
                 <input
                   type="time"
                   value={workEnd}
                   onChange={e => setWorkEnd(e.target.value)}
-                  className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius)] text-lg font-medium text-[var(--text-primary)] px-3 py-2 outline-none focus:border-[var(--accent)]"
+                  className="w-full bg-[var(--surface-raised)] border border-[var(--border)] rounded-[var(--radius)] px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)] transition-colors"
                 />
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {step === 3 && (
-            <div className="space-y-8">
-              <h1 className="text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-                When are you most focused?
+        {/* Step 3: Energy Pattern */}
+        {step === 3 && (
+          <div className="space-y-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent)] mb-2">Step 4 of {totalSteps}</p>
+              <h1 className="text-3xl sm:text-4xl font-light text-[var(--text-primary)] tracking-tight">
+                When is your peak energy?
               </h1>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {ENERGY_PATTERNS.map(pattern => (
-                  <div
-                    key={pattern.value}
-                    onClick={() => setEnergyPattern(pattern.value)}
-                    className={cn(
-                      "px-4 py-3 rounded-[var(--radius-lg)] border bg-[var(--surface)] cursor-pointer transition-colors",
-                      energyPattern === pattern.value
-                        ? "border-[var(--accent)] bg-[var(--accent-dim)]"
-                        : "border-[var(--border)] hover:border-[var(--border-strong)]"
-                    )}
-                  >
-                    <div className="text-sm font-medium text-[var(--text-primary)]">{pattern.label}</div>
-                    <div className="text-xs text-[var(--text-tertiary)] mt-1">{pattern.desc}</div>
-                  </div>
-                ))}
-              </div>
+              <p className="text-sm text-[var(--text-secondary)] mt-2">
+                Schedule your highest-priority deep work during your natural flow state.
+              </p>
             </div>
-          )}
 
-          {step === 4 && (
-            <div className="space-y-8">
-              <h1 className="text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-                Select habits you want to build
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {ENERGY_PATTERNS.map(p => (
+                <button
+                  key={p.value}
+                  type="button"
+                  onClick={() => setEnergyPattern(p.value)}
+                  className={cn(
+                    "p-4 rounded-[var(--radius-md)] border text-left transition-all",
+                    energyPattern === p.value
+                      ? "border-[var(--accent)] bg-[var(--accent-dim)]"
+                      : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]"
+                  )}
+                >
+                  <p className={cn("text-sm font-medium", energyPattern === p.value ? "text-[var(--accent)]" : "text-[var(--text-primary)]")}>
+                    {p.label}
+                  </p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-1">{p.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Step 4: Suggested Habits */}
+        {step === 4 && (
+          <div className="space-y-6">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-[var(--accent)] mb-2">Step 5 of {totalSteps}</p>
+              <h1 className="text-3xl sm:text-4xl font-light text-[var(--text-primary)] tracking-tight">
+                Choose habits to build
               </h1>
-              <div className="flex flex-wrap gap-2">
-                {SUGGESTED_HABITS.map(habit => (
+              <p className="text-sm text-[var(--text-secondary)] mt-2">
+                Select any daily routines you'd like to track. Only selected habits will be created.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-2 max-h-60 overflow-y-auto pr-1">
+              {SUGGESTED_HABITS.map(habit => {
+                const isSelected = selectedHabits.includes(habit);
+                return (
                   <button
                     key={habit}
+                    type="button"
                     onClick={() => toggleHabit(habit)}
                     className={cn(
-                      "px-4 py-2.5 rounded-[var(--radius-lg)] border text-sm transition-colors",
-                      selectedHabits.includes(habit)
-                        ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent)] font-medium"
-                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                      "px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
+                      isSelected
+                        ? "bg-[var(--accent)] border-[var(--accent)] text-white shadow-xs"
+                        : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
                     )}
                   >
                     {habit}
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
+          </div>
+        )}
+
+        {/* Action Controls */}
+        <div className="flex items-center justify-between mt-12 pt-6 border-t border-[var(--border)]">
+          {step > 0 ? (
+            <button
+              onClick={prev}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors px-3 py-2"
+            >
+              <ArrowLeft size={14} /> Back
+            </button>
+          ) : (
+            <div />
           )}
 
-          <div className="mt-12 flex items-center gap-3">
-            <button
-              onClick={next}
-              className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white h-10 px-6 rounded-[var(--radius)] text-sm font-medium transition-colors"
-            >
-              {step === totalSteps - 1 ? 'Launch DayFlow' : 'Continue'}
-            </button>
-            {step > 0 && (
-              <button
-                onClick={prev}
-                className="h-10 px-4 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors rounded-[var(--radius)] hover:bg-[var(--surface-raised)]"
-              >
-                Back
-              </button>
-            )}
-          </div>
+          <button
+            onClick={next}
+            className="inline-flex items-center gap-2 bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)] px-6 py-2.5 rounded-[var(--radius)] text-sm font-medium transition-colors shadow-sm"
+          >
+            {step === totalSteps - 1 ? 'Enter Workspace' : 'Continue'}
+            <ArrowRight size={14} />
+          </button>
         </div>
+
       </div>
     </div>
   );

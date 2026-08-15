@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageShell } from '../components/layout/PageShell';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
@@ -6,9 +6,10 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { User, Palette, Database, Info, Check, Sparkles, Trash2, ArrowUpRight } from 'lucide-react';
+import { User, Palette, Database, Info, Check, Sparkles, Trash2, ArrowUpRight, Shield, LogOut, KeyRound } from 'lucide-react';
 
 import { useAppStore } from '../stores/useAppStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { useTaskStore } from '../stores/useTaskStore';
 import { useHabitStore } from '../stores/useHabitStore';
 import { useGoalStore } from '../stores/useGoalStore';
@@ -18,78 +19,135 @@ import { cn } from '../lib/utils';
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { settings, setTheme, userProfile, updateProfile, resetOnboarding } = useAppStore();
+  const { settings, setTheme } = useAppStore();
+  const { user, profile, updateProfile, signOut, updatePassword, deleteAccount } = useAuthStore();
   
-  const [name, setName] = useState(userProfile.name);
-  const [startHour, setStartHour] = useState(userProfile.workingHoursStart);
-  const [endHour, setEndHour] = useState(userProfile.workingHoursEnd);
-  const [energy, setEnergy] = useState(userProfile.energyPattern);
+  const [name, setName] = useState(profile?.display_name || user?.user_metadata?.display_name || '');
+  const [startHour, setStartHour] = useState(profile?.working_hours_start || '09:00');
+  const [endHour, setEndHour] = useState(profile?.working_hours_end || '17:00');
+  const [energy, setEnergy] = useState(profile?.energy_pattern || 'morning');
   const [isProfileSaved, setIsProfileSaved] = useState(false);
 
+  // Change Password state
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  // Modals state
   const [isLoadDemoOpen, setIsLoadDemoOpen] = useState(false);
   const [isResetAllOpen, setIsResetAllOpen] = useState(false);
   const [isRestartOnboardingOpen, setIsRestartOnboardingOpen] = useState(false);
+  const [isLogoutOpen, setIsLogoutOpen] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (profile) {
+      setName(profile.display_name || '');
+      setStartHour(profile.working_hours_start || '09:00');
+      setEndHour(profile.working_hours_end || '17:00');
+      setEnergy(profile.energy_pattern || 'morning');
+    }
+  }, [profile]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfile({
-      name,
-      workingHoursStart: startHour,
-      workingHoursEnd: endHour,
-      energyPattern: energy as any
+    await updateProfile({
+      display_name: name.trim(),
+      working_hours_start: startHour,
+      working_hours_end: endHour,
+      energy_pattern: energy,
     });
     setIsProfileSaved(true);
     setTimeout(() => setIsProfileSaved(false), 3000);
   };
 
-  const handleLoadDemoData = () => {
-    useTaskStore.getState().resetToDemo();
-    useHabitStore.getState().resetToDemo();
-    useGoalStore.getState().resetToDemo();
-    usePlannerStore.getState().resetToDemo();
-    useFocusStore.getState().resetToDemo();
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordMsg(null);
+
+    if (newPassword.length < 6) {
+      setPasswordMsg({ type: 'error', text: 'Password must be at least 6 characters.' });
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordMsg({ type: 'error', text: 'Passwords do not match.' });
+      return;
+    }
+
+    setIsChangingPassword(true);
+    const res = await updatePassword(newPassword);
+    setIsChangingPassword(false);
+
+    if (res.success) {
+      setPasswordMsg({ type: 'success', text: 'Password updated successfully!' });
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setTimeout(() => setPasswordMsg(null), 4000);
+    } else {
+      setPasswordMsg({ type: 'error', text: res.error || 'Failed to update password.' });
+    }
+  };
+
+  const handleLoadDemoData = async () => {
+    await Promise.all([
+      useTaskStore.getState().resetToDemo(),
+      useHabitStore.getState().resetToDemo(),
+      useGoalStore.getState().resetToDemo(),
+      usePlannerStore.getState().resetToDemo(),
+      useFocusStore.getState().resetToDemo(),
+    ]);
     navigate('/');
   };
 
-  const handleResetAllData = () => {
-    localStorage.removeItem('dayflow-tasks');
-    localStorage.removeItem('dayflow-habits');
-    localStorage.removeItem('dayflow-goals');
-    localStorage.removeItem('dayflow-planner');
-    localStorage.removeItem('dayflow-focus');
-    
-    useTaskStore.setState({ tasks: [] });
-    useHabitStore.setState({ habits: [], completions: [] });
-    useGoalStore.setState({ goals: [] });
-    usePlannerStore.setState({ timeBlocks: [] });
-    useFocusStore.setState({
-      sessions: [],
-      activeTimer: {
-        status: 'idle',
-        duration: 25 * 60,
-        startTimestamp: null,
-        elapsedBeforePause: 0,
-        linkedTaskId: null,
-      }
-    });
-    
-    resetOnboarding();
+  const handleResetAllData = async () => {
+    await Promise.all([
+      useTaskStore.getState().resetAllData(),
+      useHabitStore.getState().resetAllData(),
+      useGoalStore.getState().resetAllData(),
+      usePlannerStore.getState().resetAllData(),
+      useFocusStore.getState().resetAllData(),
+    ]);
+    await updateProfile({ onboarding_completed: false });
     navigate('/onboarding');
   };
 
-  const handleRestartOnboarding = () => {
-    resetOnboarding();
+  const handleRestartOnboarding = async () => {
+    await updateProfile({ onboarding_completed: false });
     navigate('/onboarding');
+  };
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
+  };
+
+  const handleDeleteAccount = async () => {
+    await deleteAccount();
+    navigate('/login');
   };
 
   const handleExportData = () => {
+    const tasks = useTaskStore.getState().tasks;
+    const habits = useHabitStore.getState().habits;
+    const completions = useHabitStore.getState().completions;
+    const goals = useGoalStore.getState().goals;
+    const timeBlocks = usePlannerStore.getState().timeBlocks;
+    const sessions = useFocusStore.getState().sessions;
+
     const data = {
-      app: localStorage.getItem('dayflow-app'),
-      tasks: localStorage.getItem('dayflow-tasks'),
-      habits: localStorage.getItem('dayflow-habits'),
-      goals: localStorage.getItem('dayflow-goals'),
-      planner: localStorage.getItem('dayflow-planner'),
-      focus: localStorage.getItem('dayflow-focus'),
+      version: '2.0',
+      exportedAt: new Date().toISOString(),
+      user: {
+        email: user?.email,
+        name: profile?.display_name,
+      },
+      tasks,
+      habits,
+      completions,
+      goals,
+      timeBlocks,
+      sessions,
     };
     
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -106,23 +164,34 @@ export default function Settings() {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const data = JSON.parse(event.target?.result as string);
-        if (data.app && data.tasks && data.habits) {
-          localStorage.setItem('dayflow-app', data.app);
-          localStorage.setItem('dayflow-tasks', data.tasks);
-          localStorage.setItem('dayflow-habits', data.habits);
-          if (data.goals) localStorage.setItem('dayflow-goals', data.goals);
-          if (data.planner) localStorage.setItem('dayflow-planner', data.planner);
-          if (data.focus) localStorage.setItem('dayflow-focus', data.focus);
-          
-          window.location.reload();
-        } else {
-          alert('Invalid file format. Missing required data stores.');
+        if (data.tasks && Array.isArray(data.tasks)) {
+          // Import tasks
+          for (const t of data.tasks) {
+            await useTaskStore.getState().addTask(t);
+          }
         }
+        if (data.habits && Array.isArray(data.habits)) {
+          for (const h of data.habits) {
+            await useHabitStore.getState().addHabit(h);
+          }
+        }
+        if (data.goals && Array.isArray(data.goals)) {
+          for (const g of data.goals) {
+            await useGoalStore.getState().addGoal(g);
+          }
+        }
+        if (data.timeBlocks && Array.isArray(data.timeBlocks)) {
+          for (const b of data.timeBlocks) {
+            await usePlannerStore.getState().addTimeBlock(b);
+          }
+        }
+        alert('Data imported successfully into your account!');
+        navigate('/');
       } catch {
-        alert('Error parsing file. Please ensure it is a valid JSON export from DayFlow.');
+        alert('Invalid JSON file format. Please ensure it is a valid DayFlow export file.');
       }
     };
     reader.readAsText(file);
@@ -131,7 +200,7 @@ export default function Settings() {
   return (
     <PageShell
       title="Settings"
-      subtitle="Manage profile, visual appearance, backups, and workspace data"
+      subtitle="Manage profile, account security, visual appearance, and workspace data"
       maxWidth="default"
     >
       <div className="space-y-6 max-w-4xl">
@@ -192,6 +261,70 @@ export default function Settings() {
           </CardContent>
         </Card>
 
+        {/* Account & Security Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield size={15} className="text-blue-400" />
+              Account & Security
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-between py-2 border-b border-[var(--border)]">
+              <div>
+                <p className="text-xs text-[var(--text-tertiary)] uppercase font-semibold tracking-wider">Email Address</p>
+                <p className="text-sm font-medium text-[var(--text-primary)] mt-0.5">{user?.email || 'Logged in user'}</p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsLogoutOpen(true)}
+                icon={<LogOut size={13} />}
+              >
+                Sign Out
+              </Button>
+            </div>
+
+            {/* Change Password Form */}
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)] flex items-center gap-1.5 mb-3">
+                <KeyRound size={14} className="text-[var(--text-secondary)]" /> Change Password
+              </p>
+              <form onSubmit={handleChangePassword} className="space-y-3">
+                {passwordMsg && (
+                  <div className={cn(
+                    "p-2.5 rounded-[var(--radius)] text-xs font-medium",
+                    passwordMsg.type === 'success' ? "bg-[var(--success-dim)] text-[var(--success)]" : "bg-[var(--danger-dim)] text-[var(--danger)]"
+                  )}>
+                    {passwordMsg.text}
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="password"
+                    placeholder="New password (min 6 chars)"
+                    value={newPassword}
+                    onChange={e => setNewPassword(e.target.value)}
+                    className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-[var(--radius)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                  />
+                  <input
+                    type="password"
+                    placeholder="Confirm new password"
+                    value={confirmNewPassword}
+                    onChange={e => setConfirmNewPassword(e.target.value)}
+                    className="bg-[var(--surface-raised)] border border-[var(--border)] rounded-[var(--radius)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <Button type="submit" size="sm" variant="secondary" disabled={isChangingPassword || !newPassword}>
+                    {isChangingPassword ? 'Updating...' : 'Update Password'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Appearance & Theme Card */}
         <Card>
           <CardHeader>
@@ -241,8 +374,8 @@ export default function Settings() {
               
               <div className="flex items-center justify-between py-3.5 first:pt-0">
                 <div>
-                  <p className="text-sm font-medium text-[var(--text-primary)]">Export Backup</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Download a complete JSON snapshot of all your tasks, habits, goals, schedules, and focus history.</p>
+                  <p className="text-sm font-medium text-[var(--text-primary)]">Export Account Backup</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Download a complete JSON snapshot of your private tasks, habits, goals, schedules, and focus history.</p>
                 </div>
                 <Button variant="secondary" size="sm" onClick={handleExportData} icon={<ArrowUpRight size={13} />}>
                   Export JSON
@@ -252,7 +385,7 @@ export default function Settings() {
               <div className="flex items-center justify-between py-3.5 last:pb-0">
                 <div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">Import Backup</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Restore DayFlow data from a previous JSON backup snapshot.</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Restore DayFlow data from a previous JSON backup snapshot into your current account.</p>
                 </div>
                 <div className="relative">
                   <input 
@@ -292,12 +425,12 @@ export default function Settings() {
           </CardContent>
         </Card>
 
-        {/* Data Management: Reset Data Card */}
+        {/* Data Management & Danger Zone */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Trash2 size={15} className="text-[var(--danger)]" />
-              Data Management
+              Data Management & Danger Zone
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -313,13 +446,23 @@ export default function Settings() {
                 </Button>
               </div>
 
-              <div className="flex items-center justify-between py-3.5 last:pb-0">
+              <div className="flex items-center justify-between py-3.5">
                 <div>
                   <p className="text-sm font-medium text-[var(--danger)]">Reset All Data</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Permanently erase all tasks, habits, goals, calendar blocks, and focus sessions from this browser.</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Permanently erase all your tasks, habits, goals, calendar blocks, and focus sessions from this account.</p>
                 </div>
                 <Button variant="danger" size="sm" onClick={() => setIsResetAllOpen(true)}>
                   Reset All Data
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-between py-3.5 last:pb-0">
+                <div>
+                  <p className="text-sm font-medium text-[var(--danger)]">Delete Account</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Permanently delete your user profile and all associated private workspace data.</p>
+                </div>
+                <Button variant="danger" size="sm" onClick={() => setIsDeleteAccountOpen(true)}>
+                  Delete Account
                 </Button>
               </div>
 
@@ -334,8 +477,8 @@ export default function Settings() {
               <Info size={16} />
             </div>
             <div className="text-xs text-[var(--text-secondary)]">
-              <p className="font-semibold text-[var(--text-primary)]">DayFlow OS · Version 2.0</p>
-              <p className="text-[var(--text-tertiary)] mt-0.5">Local-first personal productivity operating system. All data persists safely in your browser localStorage with zero external server tracking.</p>
+              <p className="font-semibold text-[var(--text-primary)]">DayFlow Production OS · Version 2.0</p>
+              <p className="text-[var(--text-tertiary)] mt-0.5">Multi-user personal productivity system with PostgreSQL Row Level Security. All records are strictly encrypted and isolated to your authenticated account.</p>
             </div>
           </div>
         </Card>
@@ -358,7 +501,7 @@ export default function Settings() {
         onClose={() => setIsResetAllOpen(false)}
         onConfirm={handleResetAllData}
         title="Reset all data?"
-        message="This will permanently remove your tasks, habits, goals, schedules, and focus history from this browser. This action cannot be undone."
+        message="This will permanently remove your tasks, habits, goals, schedules, and focus history from your account. This action cannot be undone."
         confirmLabel="Reset All Data"
         variant="danger"
       />
@@ -368,9 +511,29 @@ export default function Settings() {
         onClose={() => setIsRestartOnboardingOpen(false)}
         onConfirm={handleRestartOnboarding}
         title="Restart Onboarding"
-        message="This will take you back to the initial setup screen. Your current data will be preserved."
+        message="This will take you back to the initial setup screen. Your existing tasks and habits will be preserved."
         confirmLabel="Restart Setup"
         variant="info"
+      />
+
+      <ConfirmDialog
+        isOpen={isLogoutOpen}
+        onClose={() => setIsLogoutOpen(false)}
+        onConfirm={handleLogout}
+        title="Sign Out"
+        message="Are you sure you want to sign out of DayFlow on this device?"
+        confirmLabel="Sign Out"
+        variant="warning"
+      />
+
+      <ConfirmDialog
+        isOpen={isDeleteAccountOpen}
+        onClose={() => setIsDeleteAccountOpen(false)}
+        onConfirm={handleDeleteAccount}
+        title="Delete Account Permanently?"
+        message="This will permanently delete your user profile and all associated tasks, habits, goals, and focus history. This action cannot be undone."
+        confirmLabel="Delete Account"
+        variant="danger"
       />
     </PageShell>
   );

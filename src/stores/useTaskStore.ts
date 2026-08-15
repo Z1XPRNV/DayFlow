@@ -1,136 +1,295 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
 import type { Task, TaskStatus } from '../types';
 import { isToday, parseISO } from 'date-fns';
 import { seedTasks } from '../data/seed';
+import { supabase } from '../lib/supabase';
+import { useAuthStore } from './useAuthStore';
 
 interface TaskState {
   tasks: Task[];
-  addTask: (task: Task) => void;
-  updateTask: (id: string, updates: Partial<Task>) => void;
-  deleteTask: (id: string) => void;
-  toggleComplete: (id: string) => void;
+  isLoading: boolean;
+  fetchTasks: () => Promise<void>;
+  addTask: (task: Task) => Promise<void>;
+  updateTask: (id: string, updates: Partial<Task>) => Promise<void>;
+  deleteTask: (id: string) => Promise<void>;
+  toggleComplete: (id: string) => Promise<void>;
   setTasks: (tasks: Task[]) => void;
-  reorderTasks: (activeId: string, overId: string) => void;
-  moveTask: (taskId: string, targetStatus: TaskStatus, targetIndex?: number) => void;
+  reorderTasks: (activeId: string, overId: string) => Promise<void>;
+  moveTask: (taskId: string, targetStatus: TaskStatus, targetIndex?: number) => Promise<void>;
   getTasksByStatus: (status: TaskStatus) => Task[];
   getTasksForToday: () => Task[];
   searchTasks: (query: string) => Task[];
   filterTasks: (filters: { category?: string; priority?: string }) => Task[];
-  seedDemoData: () => void;
-  resetToDemo: () => void;
+  seedDemoData: () => Promise<void>;
+  resetToDemo: () => Promise<void>;
+  resetAllData: () => Promise<void>;
 }
 
-export const useTaskStore = create<TaskState>()(
-  persist(
-    (set, get) => ({
-      tasks: [],
-      addTask: (task) =>
-        set((state) => ({
-          tasks: [...state.tasks, { ...task, order: task.order ?? state.tasks.length }],
-        })),
-      updateTask: (id, updates) =>
-        set((state) => ({
-          tasks: state.tasks.map((t) =>
-            t.id === id ? { ...t, ...updates, updatedAt: new Date().toISOString() } : t
-          ),
-        })),
-      deleteTask: (id) =>
-        set((state) => ({
-          tasks: state.tasks.filter((t) => t.id !== id),
-        })),
-      toggleComplete: (id) =>
-        set((state) => ({
-          tasks: state.tasks.map((t) => {
-            if (t.id === id) {
-              const isDone = t.status === 'done';
-              return {
-                ...t,
-                status: isDone ? 'today' : 'done',
-                completedAt: isDone ? null : new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              };
-            }
-            return t;
-          }),
-        })),
-      setTasks: (tasks) => set({ tasks }),
-      reorderTasks: (activeId, overId) =>
-        set((state) => {
-          const oldIndex = state.tasks.findIndex((t) => t.id === activeId);
-          const newIndex = state.tasks.findIndex((t) => t.id === overId);
-          if (oldIndex === -1 || newIndex === -1) return state;
+function dbToTask(row: any): Task {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description || '',
+    status: row.status,
+    priority: row.priority,
+    category: row.category,
+    dueDate: row.due_date || null,
+    dueTime: row.due_time || null,
+    completedAt: row.completed_at || null,
+    order: row.order_index ?? 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
-          const newTasks = [...state.tasks];
-          const [movedTask] = newTasks.splice(oldIndex, 1);
-          newTasks.splice(newIndex, 0, movedTask);
-          return { tasks: newTasks };
-        }),
-      moveTask: (taskId, targetStatus, targetIndex) =>
-        set((state) => {
-          const task = state.tasks.find((t) => t.id === taskId);
-          if (!task) return state;
+function taskToDb(task: Task, userId: string) {
+  return {
+    id: task.id,
+    user_id: userId,
+    title: task.title,
+    description: task.description || '',
+    status: task.status,
+    priority: task.priority,
+    category: task.category,
+    due_date: task.dueDate || null,
+    due_time: task.dueTime || null,
+    completed_at: task.completedAt || null,
+    order_index: task.order ?? 0,
+    created_at: task.createdAt,
+    updated_at: task.updatedAt,
+  };
+}
 
-          const isCompleted = targetStatus === 'done';
-          const updatedTask: Task = {
-            ...task,
-            status: targetStatus,
-            completedAt: isCompleted ? (task.completedAt || new Date().toISOString()) : null,
-            updatedAt: new Date().toISOString(),
-          };
+export const useTaskStore = create<TaskState>((set, get) => ({
+  tasks: [],
+  isLoading: false,
 
-          const remainingTasks = state.tasks.filter((t) => t.id !== taskId);
-          
-          if (targetIndex === undefined) {
-            return { tasks: [...remainingTasks, updatedTask] };
-          }
-
-          // Insert relative to tasks in the target status
-          const targetStatusTasks = remainingTasks.filter((t) => t.status === targetStatus);
-          const otherTasks = remainingTasks.filter((t) => t.status !== targetStatus);
-
-          const clampedIndex = Math.max(0, Math.min(targetIndex, targetStatusTasks.length));
-          targetStatusTasks.splice(clampedIndex, 0, updatedTask);
-
-          return { tasks: [...otherTasks, ...targetStatusTasks] };
-        }),
-      getTasksByStatus: (status) => {
-        return get().tasks.filter((t) => t.status === status);
-      },
-      getTasksForToday: () => {
-        return get().tasks.filter(
-          (t) =>
-            t.status === 'today' ||
-            t.status === 'in-progress' ||
-            (t.dueDate && isToday(parseISO(t.dueDate)))
-        );
-      },
-      searchTasks: (query) => {
-        const lowerQuery = query.toLowerCase();
-        return get().tasks.filter(
-          (t) =>
-            t.title.toLowerCase().includes(lowerQuery) ||
-            t.description.toLowerCase().includes(lowerQuery)
-        );
-      },
-      filterTasks: ({ category, priority }) => {
-        return get().tasks.filter((t) => {
-          let match = true;
-          if (category && t.category !== category) match = false;
-          if (priority && t.priority !== priority) match = false;
-          return match;
-        });
-      },
-      seedDemoData: () => {
-        const tasks = seedTasks();
-        set({ tasks });
-      },
-      resetToDemo: () => {
-        set({ tasks: seedTasks() });
-      },
-    }),
-    {
-      name: 'dayflow-tasks',
+  fetchTasks: async () => {
+    const user = useAuthStore.getState().user;
+    if (!user) {
+      set({ tasks: [] });
+      return;
     }
-  )
-);
+
+    set({ isLoading: true });
+    try {
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('order_index', { ascending: true });
+
+      if (error) {
+        console.error('Error fetching tasks from Supabase:', error);
+      } else if (data) {
+        set({ tasks: data.map(dbToTask) });
+      }
+    } catch (err) {
+      console.error('Fetch tasks exception:', err);
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  addTask: async (task) => {
+    const user = useAuthStore.getState().user;
+    const newTask: Task = {
+      ...task,
+      order: task.order ?? get().tasks.length,
+      createdAt: task.createdAt || new Date().toISOString(),
+      updatedAt: task.updatedAt || new Date().toISOString(),
+    };
+
+    // Optimistic update
+    set((state) => ({
+      tasks: [...state.tasks, newTask],
+    }));
+
+    if (user) {
+      try {
+        await supabase.from('tasks').insert(taskToDb(newTask, user.id));
+      } catch (err) {
+        console.error('Error adding task to Supabase:', err);
+      }
+    }
+  },
+
+  updateTask: async (id, updates) => {
+    const user = useAuthStore.getState().user;
+    const now = new Date().toISOString();
+
+    // Optimistic update
+    set((state) => ({
+      tasks: state.tasks.map((t) =>
+        t.id === id ? { ...t, ...updates, updatedAt: now } : t
+      ),
+    }));
+
+    if (user) {
+      try {
+        const dbUpdates: any = { updated_at: now };
+        if (updates.title !== undefined) dbUpdates.title = updates.title;
+        if (updates.description !== undefined) dbUpdates.description = updates.description;
+        if (updates.status !== undefined) dbUpdates.status = updates.status;
+        if (updates.priority !== undefined) dbUpdates.priority = updates.priority;
+        if (updates.category !== undefined) dbUpdates.category = updates.category;
+        if (updates.dueDate !== undefined) dbUpdates.due_date = updates.dueDate;
+        if (updates.dueTime !== undefined) dbUpdates.due_time = updates.dueTime;
+        if (updates.completedAt !== undefined) dbUpdates.completed_at = updates.completedAt;
+        if (updates.order !== undefined) dbUpdates.order_index = updates.order;
+
+        await supabase.from('tasks').update(dbUpdates).eq('id', id);
+      } catch (err) {
+        console.error('Error updating task in Supabase:', err);
+      }
+    }
+  },
+
+  deleteTask: async (id) => {
+    const user = useAuthStore.getState().user;
+
+    // Optimistic update
+    set((state) => ({
+      tasks: state.tasks.filter((t) => t.id !== id),
+    }));
+
+    if (user) {
+      try {
+        await supabase.from('tasks').delete().eq('id', id);
+      } catch (err) {
+        console.error('Error deleting task in Supabase:', err);
+      }
+    }
+  },
+
+  toggleComplete: async (id) => {
+    const task = get().tasks.find((t) => t.id === id);
+    if (!task) return;
+
+    const isDone = task.status === 'done';
+    const newStatus: TaskStatus = isDone ? 'today' : 'done';
+    const completedAt = isDone ? null : new Date().toISOString();
+
+    await get().updateTask(id, {
+      status: newStatus,
+      completedAt,
+    });
+  },
+
+  setTasks: (tasks) => set({ tasks }),
+
+  reorderTasks: async (activeId, overId) => {
+    const oldIndex = get().tasks.findIndex((t) => t.id === activeId);
+    const newIndex = get().tasks.findIndex((t) => t.id === overId);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const newTasks = [...get().tasks];
+    const [movedTask] = newTasks.splice(oldIndex, 1);
+    newTasks.splice(newIndex, 0, movedTask);
+
+    const reordered = newTasks.map((t, idx) => ({ ...t, order: idx }));
+    set({ tasks: reordered });
+
+    const user = useAuthStore.getState().user;
+    if (user) {
+      for (const t of reordered) {
+        supabase.from('tasks').update({ order_index: t.order }).eq('id', t.id).then();
+      }
+    }
+  },
+
+  moveTask: async (taskId, targetStatus, targetIndex) => {
+    const task = get().tasks.find((t) => t.id === taskId);
+    if (!task) return;
+
+    const isCompleted = targetStatus === 'done';
+    const updatedTask: Task = {
+      ...task,
+      status: targetStatus,
+      completedAt: isCompleted ? (task.completedAt || new Date().toISOString()) : null,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const remainingTasks = get().tasks.filter((t) => t.id !== taskId);
+    let newTasksList: Task[] = [];
+
+    if (targetIndex === undefined) {
+      newTasksList = [...remainingTasks, updatedTask];
+    } else {
+      const targetStatusTasks = remainingTasks.filter((t) => t.status === targetStatus);
+      const otherTasks = remainingTasks.filter((t) => t.status !== targetStatus);
+      const clampedIndex = Math.max(0, Math.min(targetIndex, targetStatusTasks.length));
+      targetStatusTasks.splice(clampedIndex, 0, updatedTask);
+      newTasksList = [...otherTasks, ...targetStatusTasks];
+    }
+
+    const reindexed = newTasksList.map((t, idx) => ({ ...t, order: idx }));
+    set({ tasks: reindexed });
+
+    const user = useAuthStore.getState().user;
+    if (user) {
+      await supabase.from('tasks').update({
+        status: updatedTask.status,
+        completed_at: updatedTask.completedAt,
+        order_index: reindexed.find(t => t.id === taskId)?.order ?? 0,
+        updated_at: updatedTask.updatedAt,
+      }).eq('id', taskId);
+    }
+  },
+
+  getTasksByStatus: (status) => {
+    return get().tasks.filter((t) => t.status === status);
+  },
+
+  getTasksForToday: () => {
+    return get().tasks.filter(
+      (t) =>
+        t.status === 'today' ||
+        t.status === 'in-progress' ||
+        (t.dueDate && isToday(parseISO(t.dueDate)))
+    );
+  },
+
+  searchTasks: (query) => {
+    const lowerQuery = query.toLowerCase();
+    return get().tasks.filter(
+      (t) =>
+        t.title.toLowerCase().includes(lowerQuery) ||
+        t.description.toLowerCase().includes(lowerQuery)
+    );
+  },
+
+  filterTasks: ({ category, priority }) => {
+    return get().tasks.filter((t) => {
+      let match = true;
+      if (category && t.category !== category) match = false;
+      if (priority && t.priority !== priority) match = false;
+      return match;
+    });
+  },
+
+  seedDemoData: async () => {
+    const demo = seedTasks();
+    const user = useAuthStore.getState().user;
+    set({ tasks: demo });
+
+    if (user) {
+      const rows = demo.map(t => taskToDb(t, user.id));
+      await supabase.from('tasks').insert(rows);
+    }
+  },
+
+  resetToDemo: async () => {
+    await get().resetAllData();
+    await get().seedDemoData();
+  },
+
+  resetAllData: async () => {
+    const user = useAuthStore.getState().user;
+    set({ tasks: [] });
+
+    if (user) {
+      await supabase.from('tasks').delete().eq('user_id', user.id);
+    }
+  },
+}));

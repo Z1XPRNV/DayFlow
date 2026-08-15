@@ -1,0 +1,17 @@
+{
+  "name": "DayFlow — Personal Productivity OS",
+  "short_name": "DayFlow",
+  "description": "Your private personal productivity operating system. Tasks, habits, goals, planner, and focus timer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0c14",
+  "theme_color": "#7c6df8",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

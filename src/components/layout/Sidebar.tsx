@@ -4,7 +4,7 @@ import {
   Target, Timer, BarChart2, Settings
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { useAppStore } from '../../stores/useAppStore';
+import { useAuthStore } from '../../stores/useAuthStore';
 import { useTaskStore } from '../../stores/useTaskStore';
 import { useHabitStore } from '../../stores/useHabitStore';
 import { useFocusStore } from '../../stores/useFocusStore';
@@ -44,8 +44,9 @@ const NAV_GROUPS = [
 
 export function Sidebar() {
   const location = useLocation();
-  const userProfile = useAppStore(state => state.userProfile);
-  const userName = userProfile.name || 'Kristoffer';
+  const authUser = useAuthStore(state => state.user);
+  const authProfile = useAuthStore(state => state.profile);
+  const userName = authProfile?.display_name || authUser?.user_metadata?.display_name || authUser?.email?.split('@')[0] || 'User';
   
   const tasks = useTaskStore(state => state.tasks);
   const completions = useHabitStore(state => state.completions);

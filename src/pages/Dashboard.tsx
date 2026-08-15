@@ -19,6 +19,7 @@ import { PageShell } from '../components/layout/PageShell';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { useAppStore } from '../stores/useAppStore';
+import { useAuthStore } from '../stores/useAuthStore';
 import { useTaskStore } from '../stores/useTaskStore';
 import { useHabitStore } from '../stores/useHabitStore';
 import { usePlannerStore } from '../stores/usePlannerStore';
@@ -29,6 +30,10 @@ import { calculateTodayScore, cn, formatTime, getGoalProgress } from '../lib/uti
 export default function Dashboard() {
   const navigate = useNavigate();
   const { userProfile } = useAppStore();
+  const authUser = useAuthStore(state => state.user);
+  const authProfile = useAuthStore(state => state.profile);
+  const displayName = authProfile?.display_name || authUser?.user_metadata?.display_name || authUser?.email?.split('@')[0] || userProfile?.name;
+  
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [isAddingTask, setIsAddingTask] = useState(false);
   
@@ -119,7 +124,7 @@ export default function Dashboard() {
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between mb-6 gap-2">
           <div>
             <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-              Good morning{userProfile?.name ? `, ${userProfile.name}` : ''}
+              Good morning{displayName ? `, ${displayName}` : ''}
             </h1>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
               {dateStr} · {getScoreHeadline(todayScore)}

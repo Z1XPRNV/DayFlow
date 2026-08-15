@@ -1,9 +1,26 @@
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { useEffect } from 'react';
 import { useAppStore } from './stores/useAppStore';
+import { useAuthStore } from './stores/useAuthStore';
+import { useTaskStore } from './stores/useTaskStore';
+import { useHabitStore } from './stores/useHabitStore';
+import { useGoalStore } from './stores/useGoalStore';
+import { usePlannerStore } from './stores/usePlannerStore';
+import { useFocusStore } from './stores/useFocusStore';
+
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
 import { MobileNav } from './components/layout/MobileNav';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Auth Pages
+import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
+
+// Main Pages
 import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
 import Tasks from './pages/Tasks';
@@ -13,6 +30,13 @@ import Planner from './pages/Planner';
 import Focus from './pages/Focus';
 import Analytics from './pages/Analytics';
 import Settings from './pages/Settings';
+
+// Legal & Support Pages
+import PrivacyPolicy from './pages/legal/PrivacyPolicy';
+import TermsOfService from './pages/legal/TermsOfService';
+import Support from './pages/legal/Support';
+import AccountDeletion from './pages/legal/AccountDeletion';
+import NotFound from './pages/NotFound';
 
 function AppLayout() {
   return (
@@ -30,6 +54,7 @@ function AppLayout() {
             <Route path="/focus" element={<Focus />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
       </div>
@@ -40,8 +65,25 @@ function AppLayout() {
 
 export default function App() {
   const { settings, applyTheme } = useAppStore();
-  const location = useLocation();
+  const { user, initializeAuth } = useAuthStore();
 
+  // Initialize auth listener
+  useEffect(() => {
+    initializeAuth();
+  }, [initializeAuth]);
+
+  // When authenticated user changes, fetch their private data from Supabase
+  useEffect(() => {
+    if (user) {
+      useTaskStore.getState().fetchTasks();
+      useHabitStore.getState().fetchHabits();
+      useGoalStore.getState().fetchGoals();
+      usePlannerStore.getState().fetchTimeBlocks();
+      useFocusStore.getState().fetchSessions();
+    }
+  }, [user]);
+
+  // Apply theme
   useEffect(() => {
     applyTheme();
   }, [settings.theme, applyTheme]);
@@ -55,19 +97,41 @@ export default function App() {
     return () => mq.removeEventListener('change', handler);
   }, [settings.theme, applyTheme]);
 
-  if (!settings.onboardingCompleted && location.pathname !== '/onboarding') {
-    return (
-      <Routes>
-        <Route path="*" element={<Navigate to="/onboarding" replace />} />
-        <Route path="/onboarding" element={<Onboarding />} />
-      </Routes>
-    );
-  }
-
   return (
-    <Routes>
-      <Route path="/onboarding" element={<Onboarding />} />
-      <Route path="/*" element={<AppLayout />} />
-    </Routes>
+    <ErrorBoundary>
+      <Routes>
+        {/* Public Authentication Routes */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+
+        {/* Public Legal & Support Routes */}
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<TermsOfService />} />
+        <Route path="/support" element={<Support />} />
+        <Route path="/account-deletion" element={<AccountDeletion />} />
+
+        {/* Protected Onboarding */}
+        <Route
+          path="/onboarding"
+          element={
+            <ProtectedRoute>
+              <Onboarding />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Protected Application Layout */}
+        <Route
+          path="/*"
+          element={
+            <ProtectedRoute>
+              <AppLayout />
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
+    </ErrorBoundary>
   );
 }
