@@ -62,58 +62,84 @@ export function calculateStreak(
 ): { current: number; best: number } {
   const habitCompletions = completions
     .filter(c => c.habitId === habitId)
-    .map(c => c.date)
-    .sort()
-    .reverse();
+    .map(c => c.date);
 
   if (habitCompletions.length === 0) return { current: 0, best: 0 };
 
   const completionSet = new Set(habitCompletions);
+  const activeTargetDays = targetDays.length > 0 ? targetDays : [0, 1, 2, 3, 4, 5, 6];
+
   let current = 0;
   let best = 0;
-  let tempStreak = 0;
-  let checkDate = startOfDay(new Date());
 
-  // Calculate current streak
-  for (let i = 0; i < 365; i++) {
-    const dateStr = format(checkDate, 'yyyy-MM-dd');
-    const dayOfWeek = checkDate.getDay();
+  // 1. Calculate Current Streak
+  const today = startOfDay(new Date());
+  const todayStr = format(today, 'yyyy-MM-dd');
+  const todayDayOfWeek = today.getDay();
+  const isTodayTarget = activeTargetDays.includes(todayDayOfWeek);
+  const isTodayCompleted = completionSet.has(todayStr);
 
-    if (targetDays.length > 0 && !targetDays.includes(dayOfWeek)) {
-      checkDate = subDays(checkDate, 1);
-      continue;
-    }
-
-    if (completionSet.has(dateStr)) {
-      current++;
-      checkDate = subDays(checkDate, 1);
-    } else {
-      // Allow today to be incomplete
-      if (i === 0) {
-        checkDate = subDays(checkDate, 1);
-        continue;
+  if (isTodayTarget && isTodayCompleted) {
+    current = 1;
+    // Count consecutive target days backwards from yesterday
+    let checkDate = subDays(today, 1);
+    for (let i = 0; i < 365; i++) {
+      const dayOfWeek = checkDate.getDay();
+      if (activeTargetDays.includes(dayOfWeek)) {
+        const dateStr = format(checkDate, 'yyyy-MM-dd');
+        if (completionSet.has(dateStr)) {
+          current++;
+        } else {
+          break;
+        }
       }
-      break;
+      checkDate = subDays(checkDate, 1);
+    }
+  } else {
+    // If today is incomplete or not a target day, check from most recent target day before today
+    let checkDate = subDays(today, 1);
+    let foundFirstTarget = false;
+    for (let i = 0; i < 365; i++) {
+      const dayOfWeek = checkDate.getDay();
+      if (activeTargetDays.includes(dayOfWeek)) {
+        const dateStr = format(checkDate, 'yyyy-MM-dd');
+        if (completionSet.has(dateStr)) {
+          current++;
+          foundFirstTarget = true;
+        } else {
+          // If the most recent target day was missed, streak is 0
+          break;
+        }
+      }
+      checkDate = subDays(checkDate, 1);
+    }
+    if (!foundFirstTarget) {
+      current = 0;
     }
   }
 
-  // Calculate best streak
+  // 2. Calculate Best Streak across all history
   const sortedDates = [...completionSet].sort();
-  tempStreak = 0;
-  for (let i = 0; i < sortedDates.length; i++) {
-    if (i === 0) {
-      tempStreak = 1;
-    } else {
-      const prev = parseISO(sortedDates[i - 1]);
-      const curr = parseISO(sortedDates[i]);
-      const diff = differenceInDays(curr, prev);
-      if (diff === 1) {
-        tempStreak++;
-      } else {
-        tempStreak = 1;
+  if (sortedDates.length > 0) {
+    const minDate = parseISO(sortedDates[0]);
+    const maxDate = parseISO(sortedDates[sortedDates.length - 1]);
+    
+    let runningStreak = 0;
+    let curr = minDate;
+    
+    while (curr <= maxDate) {
+      const dayOfWeek = curr.getDay();
+      if (activeTargetDays.includes(dayOfWeek)) {
+        const dateStr = format(curr, 'yyyy-MM-dd');
+        if (completionSet.has(dateStr)) {
+          runningStreak++;
+          best = Math.max(best, runningStreak);
+        } else {
+          runningStreak = 0;
+        }
       }
+      curr = subDays(curr, -1); // add 1 day
     }
-    best = Math.max(best, tempStreak);
   }
 
   best = Math.max(best, current);

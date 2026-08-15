@@ -23,7 +23,7 @@ const defaultProfile: UserProfile = {
 };
 
 const defaultSettings: AppSettings = {
-  theme: 'system',
+  theme: 'dark',
   onboardingCompleted: false,
   firstRunDate: new Date().toISOString(),
 };
@@ -42,9 +42,20 @@ export const useAppStore = create<AppState>()(
           settings: { ...state.settings, ...settings },
         })),
       setTheme: (theme) =>
-        set((state) => ({
-          settings: { ...state.settings, theme },
-        })),
+        set((state) => {
+          const newSettings = { ...state.settings, theme };
+          const root = document.documentElement;
+          root.classList.remove('dark', 'light');
+          if (theme === 'dark') {
+            root.classList.add('dark');
+          } else if (theme === 'light') {
+            root.classList.add('light');
+          } else {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            root.classList.add(prefersDark ? 'dark' : 'light');
+          }
+          return { settings: newSettings };
+        }),
       completeOnboarding: () =>
         set((state) => ({
           settings: { ...state.settings, onboardingCompleted: true },
@@ -57,18 +68,15 @@ export const useAppStore = create<AppState>()(
         const state = useAppStore.getState();
         const theme = state.settings.theme;
         const root = document.documentElement;
+        root.classList.remove('dark', 'light');
         if (theme === 'dark') {
           root.classList.add('dark');
         } else if (theme === 'light') {
-          root.classList.remove('dark');
+          root.classList.add('light');
         } else {
           // system
           const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (prefersDark) {
-            root.classList.add('dark');
-          } else {
-            root.classList.remove('dark');
-          }
+          root.classList.add(prefersDark ? 'dark' : 'light');
         }
       },
     }),

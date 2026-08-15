@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { nanoid } from 'nanoid';
 import { useAppStore } from '../stores/useAppStore';
-import { useTaskStore } from '../stores/useTaskStore';
 import { useHabitStore } from '../stores/useHabitStore';
 import { useGoalStore } from '../stores/useGoalStore';
-import { usePlannerStore } from '../stores/usePlannerStore';
-import { useFocusStore } from '../stores/useFocusStore';
 import { cn } from '../lib/utils';
 import { Sparkles } from 'lucide-react';
 
@@ -22,14 +20,14 @@ const SUGGESTED_HABITS = [
   'Learn something new', 'Gratitude practice', 'Healthy breakfast', 'Sleep by 11 PM',
 ];
 
+const HABIT_ICONS = ['Zap', 'Activity', 'BookOpen', 'Droplets', 'Sun', 'Heart', 'Feather', 'Target'];
+const HABIT_COLORS = ['#7c6df8', '#34d399', '#60a5fa', '#f59e0b', '#ec4899', '#8b5cf6'];
+
 export default function Onboarding() {
   const navigate = useNavigate();
   const { updateProfile, completeOnboarding } = useAppStore();
-  const taskStore = useTaskStore();
   const habitStore = useHabitStore();
   const goalStore = useGoalStore();
-  const plannerStore = usePlannerStore();
-  const focusStore = useFocusStore();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
@@ -41,14 +39,6 @@ export default function Onboarding() {
 
   const totalSteps = 5;
 
-  const seedAllStores = () => {
-    taskStore.seedDemoData();
-    habitStore.seedDemoData();
-    goalStore.seedDemoData();
-    plannerStore.seedDemoData();
-    focusStore.seedDemoData();
-  };
-
   const handleSkip = () => {
     updateProfile({
       name: 'Kristoffer',
@@ -56,23 +46,55 @@ export default function Onboarding() {
       workingHoursStart: '09:00',
       workingHoursEnd: '17:30',
       energyPattern: 'morning',
-      habitsToBuild: ['Exercise', 'Read 30 minutes', 'Drink 8 glasses of water'],
+      habitsToBuild: [],
     });
-    seedAllStores();
     completeOnboarding();
     navigate('/');
   };
 
   const handleComplete = () => {
     updateProfile({
-      name: name || 'Kristoffer',
-      primaryGoal: primaryGoal || 'Build better habits and stay in flow',
+      name: name.trim() || 'Kristoffer',
+      primaryGoal: primaryGoal.trim() || 'Build better habits and stay in flow',
       workingHoursStart: workStart,
       workingHoursEnd: workEnd,
       energyPattern,
       habitsToBuild: selectedHabits,
     });
-    seedAllStores();
+
+    // Create ONLY the habits selected by the user
+    if (selectedHabits.length > 0) {
+      selectedHabits.forEach((habitTitle, idx) => {
+        habitStore.addHabit({
+          id: nanoid(8),
+          name: habitTitle,
+          icon: HABIT_ICONS[idx % HABIT_ICONS.length],
+          color: HABIT_COLORS[idx % HABIT_COLORS.length],
+          frequency: 'daily',
+          targetDays: [0, 1, 2, 3, 4, 5, 6],
+          createdAt: new Date().toISOString(),
+        });
+      });
+    }
+
+    // Create ONLY the goal entered by the user
+    if (primaryGoal.trim()) {
+      goalStore.addGoal({
+        id: nanoid(8),
+        title: primaryGoal.trim(),
+        description: 'Primary objective set during onboarding',
+        category: 'personal',
+        targetDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        status: 'active',
+        milestones: [
+          { id: nanoid(6), title: 'Define first key milestone', completed: false, completedAt: null },
+          { id: nanoid(6), title: 'Establish daily execution cadence', completed: false, completedAt: null },
+        ],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
     completeOnboarding();
     navigate('/');
   };
@@ -103,7 +125,7 @@ export default function Onboarding() {
           onClick={handleSkip}
           className="text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-colors"
         >
-          Skip to demo
+          Skip setup
         </button>
       </div>
 

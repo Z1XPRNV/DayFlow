@@ -16,7 +16,6 @@ import type { TimeBlock, TimeBlockCategory } from '../types';
 
 const HOUR_HEIGHT = 64; // px per hour
 const SNAP_MINUTES = 15; // 15-minute snapping
-const SNAP_PIXELS = (SNAP_MINUTES / 60) * HOUR_HEIGHT; // 16px
 
 function timeToMinutes(timeStr: string): number {
   const [h, m] = timeStr.split(':').map(Number);
@@ -44,6 +43,8 @@ interface DragState {
   originalBlock: TimeBlock;
   startY: number;
   startX: number;
+  grabOffsetY: number;
+  grabOffsetX: number;
   currentY: number;
   currentX: number;
   currentStartTime: string;
@@ -59,6 +60,7 @@ export default function Planner() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   
   const gridContainerRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
 
   useEffect(() => {
@@ -134,6 +136,11 @@ export default function Planner() {
     e.stopPropagation();
     e.preventDefault();
 
+    const blockEl = e.currentTarget as HTMLElement;
+    const blockRect = blockEl.getBoundingClientRect();
+    const grabOffsetY = e.clientY - blockRect.top;
+    const grabOffsetX = e.clientX - blockRect.left;
+
     const startMins = timeToMinutes(block.startTime);
     const endMins = timeToMinutes(block.endTime);
     const duration = endMins - startMins;
@@ -144,6 +151,8 @@ export default function Planner() {
       originalBlock: { ...block },
       startY: e.clientY,
       startX: e.clientX,
+      grabOffsetY,
+      grabOffsetX,
       currentY: e.clientY,
       currentX: e.clientX,
       currentStartTime: block.startTime,
@@ -157,6 +166,11 @@ export default function Planner() {
     e.stopPropagation();
     e.preventDefault();
 
+    const blockEl = (e.currentTarget as HTMLElement).closest('.time-block') as HTMLElement || e.currentTarget as HTMLElement;
+    const blockRect = blockEl.getBoundingClientRect();
+    const grabOffsetY = e.clientY - blockRect.top;
+    const grabOffsetX = e.clientX - blockRect.left;
+
     const startMins = timeToMinutes(block.startTime);
     const endMins = timeToMinutes(block.endTime);
     const duration = endMins - startMins;
@@ -167,6 +181,8 @@ export default function Planner() {
       originalBlock: { ...block },
       startY: e.clientY,
       startX: e.clientX,
+      grabOffsetY,
+      grabOffsetX,
       currentY: e.clientY,
       currentX: e.clientX,
       currentStartTime: block.startTime,
@@ -180,29 +196,33 @@ export default function Planner() {
     if (!dragState) return;
 
     const handlePointerMove = (e: PointerEvent) => {
-      const deltaY = e.clientY - dragState.startY;
+      const scrollEl = scrollContainerRef.current;
+      if (!scrollEl) return;
 
-      const delta15Units = Math.round(deltaY / SNAP_PIXELS);
-      const deltaMinutes = delta15Units * SNAP_MINUTES;
+      const containerRect = scrollEl.getBoundingClientRect();
+      const pointerContentY = (e.clientY - containerRect.top) + scrollEl.scrollTop;
 
       if (dragState.type === 'move') {
-        const origStartMins = timeToMinutes(dragState.originalBlock.startTime);
-        let newStartMins = origStartMins + deltaMinutes;
-        
-        // Clamp start time between 6:00 and 22:00
+        // Compute the block's top position directly from cursor and grab offset
+        const blockTopY = pointerContentY - dragState.grabOffsetY;
+        const minutesFromStartHour = (blockTopY / HOUR_HEIGHT) * 60;
+        const snappedMinutes = Math.round(minutesFromStartHour / SNAP_MINUTES) * SNAP_MINUTES;
+
+        let newStartMins = PLANNER_START_HOUR * 60 + snappedMinutes;
+        // Clamp within planner limits
         newStartMins = Math.max(
           PLANNER_START_HOUR * 60,
-          Math.min(PLANNER_END_HOUR * 60 - dragState.durationMinutes, newStartMins)
+          Math.min((PLANNER_END_HOUR + 1) * 60 - dragState.durationMinutes, newStartMins)
         );
         const newEndMins = newStartMins + dragState.durationMinutes;
 
-        // Calculate horizontal date shift
+        // Calculate horizontal date shift based on column under cursor
         let targetDate = dragState.originalBlock.date;
-        if (!isMobile && gridContainerRef.current) {
-          const gridRect = gridContainerRef.current.getBoundingClientRect();
-          const colWidth = (gridRect.width - 56) / days.length; // 56px time gutter
-          const relativeX = e.clientX - gridRect.left - 56;
-          const targetDayIdx = Math.max(0, Math.min(days.length - 1, Math.floor(relativeX / colWidth)));
+        if (!isMobile) {
+          const colAreaWidth = containerRect.width - 56; // 56px time gutter
+          const colWidth = colAreaWidth / days.length;
+          const pointerXInCols = (e.clientX - containerRect.left) - 56;
+          const targetDayIdx = Math.max(0, Math.min(days.length - 1, Math.floor(pointerXInCols / colWidth)));
           if (days[targetDayIdx]) {
             targetDate = format(days[targetDayIdx], 'yyyy-MM-dd');
           }
@@ -216,13 +236,15 @@ export default function Planner() {
           currentEndTime: minutesToTime(newEndMins),
           currentDate: targetDate,
         }) : null);
+
       } else if (dragState.type === 'resize') {
-        const origEndMins = timeToMinutes(dragState.originalBlock.endTime);
         const startMins = timeToMinutes(dragState.originalBlock.startTime);
-        
-        let newEndMins = origEndMins + deltaMinutes;
-        // Minimum 15 mins duration, max PLANNER_END_HOUR + 1
-        newEndMins = Math.max(startMins + 15, Math.min((PLANNER_END_HOUR + 1) * 60, newEndMins));
+        const blockStartTopY = ((startMins - PLANNER_START_HOUR * 60) / 60) * HOUR_HEIGHT;
+        const desiredHeightPx = Math.max(16, pointerContentY - blockStartTopY);
+        const desiredDurationMins = (desiredHeightPx / HOUR_HEIGHT) * 60;
+        const snappedDurationMins = Math.max(15, Math.round(desiredDurationMins / SNAP_MINUTES) * SNAP_MINUTES);
+
+        const newEndMins = Math.min((PLANNER_END_HOUR + 1) * 60, startMins + snappedDurationMins);
 
         setDragState(prev => prev ? ({
           ...prev,
@@ -325,7 +347,7 @@ export default function Planner() {
         </div>
         
         {/* Scrollable Time Grid */}
-        <div className="flex flex-1 overflow-y-auto custom-scrollbar relative">
+        <div ref={scrollContainerRef} className="flex flex-1 overflow-y-auto custom-scrollbar relative">
           {/* Time Gutter */}
           <div className="w-14 bg-[var(--bg-subtle)] border-r border-[var(--border)] shrink-0 pt-0 z-10 select-none">
             {hours.map(hour => (
@@ -345,7 +367,15 @@ export default function Planner() {
           <div className="flex flex-1 relative bg-[var(--bg)]">
             {days.map((day) => {
               const dayStr = format(day, 'yyyy-MM-dd');
-              const dayBlocks = timeBlocks.filter(b => b.date === dayStr);
+              
+              // Filter blocks belonging to this day, accounting for active drag relocation
+              const dayBlocks = timeBlocks.filter(b => {
+                if (dragState && dragState.blockId === b.id) {
+                  return dragState.currentDate === dayStr;
+                }
+                return b.date === dayStr;
+              });
+
               const isDayToday = isToday(day);
               
               return (
@@ -389,8 +419,8 @@ export default function Planner() {
                         onPointerDown={(e) => handleStartMove(block, e)}
                         onClick={(e) => handleBlockClick(block, e)}
                         className={cn(
-                          "absolute left-1 right-1 rounded-[var(--radius-sm)] cursor-grab active:cursor-grabbing select-none transition-all px-2.5 py-1.5 z-20 group border-l-3 shadow-xs",
-                          isDraggingThis ? "opacity-90 ring-2 ring-[var(--accent)] z-30 shadow-xl" : "hover:ring-1"
+                          "time-block absolute left-1 right-1 rounded-[var(--radius-sm)] cursor-grab active:cursor-grabbing select-none transition-all px-2.5 py-1.5 z-20 group border-l-3 shadow-xs",
+                          isDraggingThis ? "opacity-95 ring-2 ring-[var(--accent)] z-30 shadow-xl" : "hover:ring-1"
                         )}
                         style={{
                           top: `${startOffset}px`,
@@ -423,7 +453,7 @@ export default function Planner() {
                         {/* Bottom Resize Handle */}
                         <div
                           onPointerDown={(e) => handleStartResize(block, e)}
-                          className="absolute bottom-0 left-0 right-0 h-2.5 cursor-ns-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/10 rounded-b-[var(--radius-sm)]"
+                          className="absolute bottom-0 left-0 right-0 h-3 cursor-ns-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/15 rounded-b-[var(--radius-sm)]"
                           title="Drag to resize duration"
                         >
                           <div className="w-6 h-0.5 rounded-full bg-current opacity-60" />

@@ -6,7 +6,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { User, Palette, Database, Info, Check } from 'lucide-react';
+import { User, Palette, Database, Info, Check, Sparkles, Trash2, ArrowUpRight } from 'lucide-react';
 
 import { useAppStore } from '../stores/useAppStore';
 import { useTaskStore } from '../stores/useTaskStore';
@@ -26,7 +26,8 @@ export default function Settings() {
   const [energy, setEnergy] = useState(userProfile.energyPattern);
   const [isProfileSaved, setIsProfileSaved] = useState(false);
 
-  const [isResetDemoOpen, setIsResetDemoOpen] = useState(false);
+  const [isLoadDemoOpen, setIsLoadDemoOpen] = useState(false);
+  const [isResetAllOpen, setIsResetAllOpen] = useState(false);
   const [isRestartOnboardingOpen, setIsRestartOnboardingOpen] = useState(false);
 
   const handleSaveProfile = (e: React.FormEvent) => {
@@ -41,13 +42,39 @@ export default function Settings() {
     setTimeout(() => setIsProfileSaved(false), 3000);
   };
 
-  const handleResetDemo = () => {
+  const handleLoadDemoData = () => {
     useTaskStore.getState().resetToDemo();
     useHabitStore.getState().resetToDemo();
     useGoalStore.getState().resetToDemo();
     usePlannerStore.getState().resetToDemo();
     useFocusStore.getState().resetToDemo();
-    window.location.reload();
+    navigate('/');
+  };
+
+  const handleResetAllData = () => {
+    localStorage.removeItem('dayflow-tasks');
+    localStorage.removeItem('dayflow-habits');
+    localStorage.removeItem('dayflow-goals');
+    localStorage.removeItem('dayflow-planner');
+    localStorage.removeItem('dayflow-focus');
+    
+    useTaskStore.setState({ tasks: [] });
+    useHabitStore.setState({ habits: [], completions: [] });
+    useGoalStore.setState({ goals: [] });
+    usePlannerStore.setState({ timeBlocks: [] });
+    useFocusStore.setState({
+      sessions: [],
+      activeTimer: {
+        status: 'idle',
+        duration: 25 * 60,
+        startTimestamp: null,
+        elapsedBeforePause: 0,
+        linkedTaskId: null,
+      }
+    });
+    
+    resetOnboarding();
+    navigate('/onboarding');
   };
 
   const handleRestartOnboarding = () => {
@@ -69,7 +96,7 @@ export default function Settings() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dayflow-export-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `dayflow-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -90,12 +117,11 @@ export default function Settings() {
           if (data.planner) localStorage.setItem('dayflow-planner', data.planner);
           if (data.focus) localStorage.setItem('dayflow-focus', data.focus);
           
-          alert('Data imported successfully! App will now reload.');
           window.location.reload();
         } else {
           alert('Invalid file format. Missing required data stores.');
         }
-      } catch (err) {
+      } catch {
         alert('Error parsing file. Please ensure it is a valid JSON export from DayFlow.');
       }
     };
@@ -105,12 +131,12 @@ export default function Settings() {
   return (
     <PageShell
       title="Settings"
-      subtitle="Manage profile, preferences, and data backups"
+      subtitle="Manage profile, visual appearance, backups, and workspace data"
       maxWidth="default"
     >
-      <div className="space-y-6 max-w-3xl">
+      <div className="space-y-6 max-w-4xl">
         
-        {/* Profile Card */}
+        {/* Personal Profile Card */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -166,7 +192,7 @@ export default function Settings() {
           </CardContent>
         </Card>
 
-        {/* Appearance Card */}
+        {/* Appearance & Theme Card */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -177,29 +203,20 @@ export default function Settings() {
           <CardContent>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-[var(--text-primary)]">Theme</p>
-                <p className="text-xs text-[var(--text-tertiary)]">Select your preferred color theme</p>
+                <p className="text-sm font-medium text-[var(--text-primary)]">Color Theme</p>
+                <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Switch between dark, light, or automatic system appearance.</p>
               </div>
               
               <div className="flex gap-1 p-0.5 bg-[var(--surface-raised)] rounded-[var(--radius)] border border-[var(--border)]">
-                {['light', 'dark', 'system'].map(t => (
+                {['dark', 'light', 'system'].map(t => (
                   <button
                     key={t}
                     type="button"
-                    onClick={() => {
-                      setTheme(t as any);
-                      if (t === 'light') {
-                        document.documentElement.classList.remove('dark');
-                        document.documentElement.classList.add('light');
-                      } else if (t === 'dark') {
-                        document.documentElement.classList.add('dark');
-                        document.documentElement.classList.remove('light');
-                      }
-                    }}
+                    onClick={() => setTheme(t as any)}
                     className={cn(
                       'px-3.5 py-1.5 text-xs rounded-[var(--radius-sm)] transition-all capitalize font-medium', 
                       settings.theme === t 
-                        ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs' 
+                        ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs border border-[var(--border)]' 
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     )}
                   >
@@ -211,12 +228,12 @@ export default function Settings() {
           </CardContent>
         </Card>
 
-        {/* Data & Backup Card */}
+        {/* Data & System: Backup */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Database size={15} className="text-emerald-400" />
-              Data & System
+              Backup & Restore
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -225,17 +242,17 @@ export default function Settings() {
               <div className="flex items-center justify-between py-3.5 first:pt-0">
                 <div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">Export Backup</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Download a JSON snapshot of all your tasks, habits, and focus history.</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Download a complete JSON snapshot of all your tasks, habits, goals, schedules, and focus history.</p>
                 </div>
-                <Button variant="secondary" size="sm" onClick={handleExportData}>
+                <Button variant="secondary" size="sm" onClick={handleExportData} icon={<ArrowUpRight size={13} />}>
                   Export JSON
                 </Button>
               </div>
               
-              <div className="flex items-center justify-between py-3.5">
+              <div className="flex items-center justify-between py-3.5 last:pb-0">
                 <div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">Import Backup</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Restore DayFlow data from a previous JSON export file.</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Restore DayFlow data from a previous JSON backup snapshot.</p>
                 </div>
                 <div className="relative">
                   <input 
@@ -249,24 +266,60 @@ export default function Settings() {
                   </Button>
                 </div>
               </div>
-              
-              <div className="flex items-center justify-between py-3.5">
-                <div>
-                  <p className="text-sm font-medium text-[var(--text-primary)]">Reset to Demo Data</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Populate the app with realistic seeded sample tasks and habits.</p>
-                </div>
-                <Button variant="secondary" size="sm" onClick={() => setIsResetDemoOpen(true)}>
-                  Load Demo Data
-                </Button>
+
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Sample Data Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles size={15} className="text-amber-400" />
+              Sample Data
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-[var(--text-primary)]">Load Demo Workspace</p>
+                <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Populate DayFlow with realistic sample tasks, habits, goals, schedules, and focus sessions to explore all features.</p>
               </div>
+              <Button variant="secondary" size="sm" onClick={() => setIsLoadDemoOpen(true)}>
+                Load Demo Data
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Data Management: Reset Data Card */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Trash2 size={15} className="text-[var(--danger)]" />
+              Data Management
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="divide-y divide-[var(--border)]">
               
-              <div className="flex items-center justify-between py-3.5 last:pb-0">
+              <div className="flex items-center justify-between py-3.5 first:pt-0">
                 <div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">Restart Onboarding</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Revisit the initial setup wizard to reconfigure goals and preferences.</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Revisit the initial setup wizard to reconfigure your working hours and preferences without losing existing data.</p>
                 </div>
                 <Button variant="secondary" size="sm" onClick={() => setIsRestartOnboardingOpen(true)}>
                   Restart Setup
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-between py-3.5 last:pb-0">
+                <div>
+                  <p className="text-sm font-medium text-[var(--danger)]">Reset All Data</p>
+                  <p className="text-xs text-[var(--text-tertiary)]">Permanently erase all tasks, habits, goals, calendar blocks, and focus sessions from this browser.</p>
+                </div>
+                <Button variant="danger" size="sm" onClick={() => setIsResetAllOpen(true)}>
+                  Reset All Data
                 </Button>
               </div>
 
@@ -282,19 +335,32 @@ export default function Settings() {
             </div>
             <div className="text-xs text-[var(--text-secondary)]">
               <p className="font-semibold text-[var(--text-primary)]">DayFlow OS · Version 2.0</p>
-              <p className="text-[var(--text-tertiary)]">Local-first productivity operating system. All your data stays in your browser.</p>
+              <p className="text-[var(--text-tertiary)] mt-0.5">Local-first personal productivity operating system. All data persists safely in your browser localStorage with zero external server tracking.</p>
             </div>
           </div>
         </Card>
         
       </div>
 
+      {/* Confirmation Modals */}
       <ConfirmDialog
-        isOpen={isResetDemoOpen}
-        onClose={() => setIsResetDemoOpen(false)}
-        onConfirm={handleResetDemo}
-        title="Load Demo Data"
-        message="This will overwrite all your current data with sample data. Are you sure you want to proceed?"
+        isOpen={isLoadDemoOpen}
+        onClose={() => setIsLoadDemoOpen(false)}
+        onConfirm={handleLoadDemoData}
+        title="Load demo data?"
+        message="This will add realistic sample tasks, habits, goals, schedules, and focus sessions to your DayFlow workspace."
+        confirmLabel="Load Demo Data"
+        variant="info"
+      />
+
+      <ConfirmDialog
+        isOpen={isResetAllOpen}
+        onClose={() => setIsResetAllOpen(false)}
+        onConfirm={handleResetAllData}
+        title="Reset all data?"
+        message="This will permanently remove your tasks, habits, goals, schedules, and focus history from this browser. This action cannot be undone."
+        confirmLabel="Reset All Data"
+        variant="danger"
       />
 
       <ConfirmDialog
@@ -303,6 +369,8 @@ export default function Settings() {
         onConfirm={handleRestartOnboarding}
         title="Restart Onboarding"
         message="This will take you back to the initial setup screen. Your current data will be preserved."
+        confirmLabel="Restart Setup"
+        variant="info"
       />
     </PageShell>
   );

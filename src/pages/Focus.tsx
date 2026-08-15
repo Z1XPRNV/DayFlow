@@ -94,230 +94,255 @@ export default function Focus() {
   return (
     <PageShell 
       title="Focus" 
-      subtitle="Eliminate distractions and enter deep work"
+      subtitle="Eliminate distractions, time-box tasks, and enter deep flow"
       maxWidth="default"
     >
-      <div className="flex flex-col items-center justify-center max-w-lg mx-auto pt-4 pb-12">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start max-w-5xl mx-auto">
         
-        {/* Completed State Celebration */}
-        {activeTimer.status === 'completed' ? (
-          <Card className="w-full text-center py-10 px-6 my-8 animate-in fade-in zoom-in-95">
-            <div className="w-14 h-14 bg-[var(--success-dim)] text-[var(--success)] rounded-full flex items-center justify-center mx-auto mb-4 check-pop">
-              <Check size={28} className="stroke-[3]" />
-            </div>
-            <h2 className="text-xl font-semibold text-[var(--text-primary)] mb-1">
-              Focus Session Completed!
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mb-6">
-              You completed a {Math.round(totalDuration / 60)} minute focus session.
-              {linkedTask && ` on "${linkedTask.title}"`}
-            </p>
-            <Button onClick={() => resetTimer()} size="md" className="px-6">
-              Start Another Session
-            </Button>
-          </Card>
-        ) : (
-          <div className="flex flex-col items-center w-full">
-            
-            {/* Task Selector */}
-            <div className="mb-6 w-full max-w-xs">
-              <select
-                value={activeTimer.linkedTaskId || ''}
-                onChange={(e) => setLinkedTaskId(e.target.value || null)}
-                disabled={activeTimer.status === 'running' || activeTimer.status === 'paused'}
-                className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius)] text-xs text-[var(--text-primary)] text-center py-2 px-3 outline-none focus:border-[var(--border-focus)] transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <option value="">🎯 Focusing on: Free Deep Work</option>
-                {activeTasks.map(t => (
-                  <option key={t.id} value={t.id}>
-                    ✓ {t.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Large Minimalist Timer Ring */}
-            <div className="relative my-4 flex items-center justify-center">
-              <ProgressRing 
-                value={progressValue} 
-                size={260} 
-                strokeWidth={5} 
-                color="var(--accent)" 
-                trackColor="var(--border)"
-              >
-                <div className="flex flex-col items-center justify-center text-center select-none">
-                  <span className="text-5xl sm:text-6xl font-light tracking-tight text-[var(--text-primary)] font-mono">
-                    {formatTime(remainingSeconds)}
-                  </span>
-                  <span className={cn(
-                    "text-[11px] font-semibold uppercase tracking-widest mt-2 px-2 py-0.5 rounded-full transition-colors",
-                    activeTimer.status === 'running' && "bg-[var(--accent-dim)] text-[var(--accent)]",
-                    activeTimer.status === 'paused' && "bg-[var(--warning-dim)] text-[var(--warning)]",
-                    activeTimer.status === 'idle' && "text-[var(--text-tertiary)]"
-                  )}>
-                    {activeTimer.status === 'running' ? 'Focusing' : activeTimer.status === 'paused' ? 'Paused' : 'Ready'}
-                  </span>
+        {/* LEFT COLUMN: Focus Session & Statistics (7 cols) */}
+        <div className="lg:col-span-7 space-y-6">
+          
+          {/* Main Focus Timer Card */}
+          <Card className="overflow-hidden">
+            {activeTimer.status === 'completed' ? (
+              <div className="text-center py-10 px-6 animate-in fade-in zoom-in-95">
+                <div className="w-14 h-14 bg-[var(--success-dim)] text-[var(--success)] rounded-full flex items-center justify-center mx-auto mb-4 check-pop">
+                  <Check size={28} className="stroke-[3]" />
                 </div>
-              </ProgressRing>
-            </div>
-
-            {/* Duration Presets */}
-            <div className="flex gap-2 my-6">
-              {FOCUS_PRESETS.map(preset => (
-                <button
-                  key={preset.minutes}
-                  onClick={() => handlePresetSelect(preset.minutes)}
-                  disabled={activeTimer.status === 'running' || activeTimer.status === 'paused'}
-                  className={cn(
-                    "px-3.5 py-1.5 rounded-[var(--radius)] text-xs font-medium border transition-all duration-150 disabled:opacity-50",
-                    totalDuration === preset.minutes * 60 
-                      ? "bg-[var(--accent-dim)] border-[var(--accent)] text-[var(--accent)] shadow-xs" 
-                      : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]"
-                  )}
-                >
-                  {preset.minutes}m
-                </button>
-              ))}
-            </div>
-
-            {/* Controls */}
-            <div className="flex items-center gap-3 w-full max-w-xs mb-8">
-              {activeTimer.status === 'idle' ? (
-                <Button
-                  size="md"
-                  onClick={handleStartOrToggle}
-                  className="w-full justify-center text-sm font-medium py-2.5"
-                  icon={<Play size={15} className="fill-current" />}
-                >
-                  Start Focus
+                <h2 className="text-xl font-semibold text-[var(--text-primary)] mb-1">
+                  Focus Session Completed!
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mb-6 max-w-xs mx-auto">
+                  You completed a {Math.round(totalDuration / 60)} minute focus session
+                  {linkedTask ? ` on "${linkedTask.title}".` : '.'}
+                </p>
+                <Button onClick={() => resetTimer()} size="md" className="px-6">
+                  Start Another Session
                 </Button>
-              ) : (
-                <>
-                  <Button
-                    size="md"
-                    onClick={handleStartOrToggle}
-                    className="flex-1 justify-center text-sm font-medium py-2.5"
-                    icon={activeTimer.status === 'running' ? <Pause size={15} /> : <Play size={15} className="fill-current" />}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center p-6 sm:p-8">
+                
+                {/* Task Selector */}
+                <div className="mb-6 w-full max-w-sm">
+                  <select
+                    value={activeTimer.linkedTaskId || ''}
+                    onChange={(e) => setLinkedTaskId(e.target.value || null)}
+                    disabled={activeTimer.status === 'running' || activeTimer.status === 'paused'}
+                    className="w-full bg-[var(--surface-raised)] border border-[var(--border)] rounded-[var(--radius)] text-xs text-[var(--text-primary)] text-center py-2 px-3 outline-none focus:border-[var(--border-focus)] transition-colors cursor-pointer disabled:opacity-60 font-medium"
                   >
-                    {activeTimer.status === 'running' ? 'Pause' : 'Resume'}
-                  </Button>
-                  
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={handleStopAndSave}
-                    title="End and Record Session"
-                    className="px-3 text-xs"
-                    icon={<Square size={14} />}
-                  >
-                    Finish
-                  </Button>
+                    <option value="">🎯 Free Deep Work (No Task)</option>
+                    {activeTasks.map(t => (
+                      <option key={t.id} value={t.id}>
+                        ✓ {t.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    onClick={() => resetTimer()}
-                    title="Reset Timer"
-                    className="px-2.5 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-                    aria-label="Reset"
+                {/* Minimalist Progress Ring Timer */}
+                <div className="relative my-2 flex items-center justify-center">
+                  <ProgressRing 
+                    value={progressValue} 
+                    size={240} 
+                    strokeWidth={5} 
+                    color="var(--accent)" 
+                    trackColor="var(--border)"
                   >
-                    <RotateCcw size={15} />
-                  </Button>
-                </>
-              )}
+                    <div className="flex flex-col items-center justify-center text-center select-none">
+                      <span className="text-5xl font-light tracking-tight text-[var(--text-primary)] font-mono">
+                        {formatTime(remainingSeconds)}
+                      </span>
+                      <span className={cn(
+                        "text-[10px] font-semibold uppercase tracking-widest mt-2 px-2.5 py-0.5 rounded-full transition-colors",
+                        activeTimer.status === 'running' && "bg-[var(--accent-dim)] text-[var(--accent)]",
+                        activeTimer.status === 'paused' && "bg-[var(--warning-dim)] text-[var(--warning)]",
+                        activeTimer.status === 'idle' && "text-[var(--text-tertiary)] bg-[var(--surface-raised)]"
+                      )}>
+                        {activeTimer.status === 'running' ? 'Focusing' : activeTimer.status === 'paused' ? 'Paused' : 'Ready'}
+                      </span>
+                    </div>
+                  </ProgressRing>
+                </div>
+
+                {/* Duration Presets */}
+                <div className="flex gap-2 my-6">
+                  {FOCUS_PRESETS.map(preset => (
+                    <button
+                      key={preset.minutes}
+                      onClick={() => handlePresetSelect(preset.minutes)}
+                      disabled={activeTimer.status === 'running' || activeTimer.status === 'paused'}
+                      className={cn(
+                        "px-4 py-1.5 rounded-[var(--radius)] text-xs font-medium border transition-all duration-150 disabled:opacity-50",
+                        totalDuration === preset.minutes * 60 
+                          ? "bg-[var(--accent-dim)] border-[var(--accent)] text-[var(--accent)] font-semibold shadow-xs" 
+                          : "bg-[var(--surface-raised)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                      )}
+                    >
+                      {preset.minutes}m
+                    </button>
+                  ))}
+                </div>
+
+                {/* Controls Row */}
+                <div className="flex items-center gap-3 w-full max-w-xs">
+                  {activeTimer.status === 'idle' ? (
+                    <Button
+                      size="md"
+                      onClick={handleStartOrToggle}
+                      className="w-full justify-center text-sm font-medium py-2.5"
+                      icon={<Play size={15} className="fill-current" />}
+                    >
+                      Start Focus
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        size="md"
+                        onClick={handleStartOrToggle}
+                        className="flex-1 justify-center text-sm font-medium py-2.5"
+                        icon={activeTimer.status === 'running' ? <Pause size={15} /> : <Play size={15} className="fill-current" />}
+                      >
+                        {activeTimer.status === 'running' ? 'Pause' : 'Resume'}
+                      </Button>
+                      
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        onClick={handleStopAndSave}
+                        title="End and Record Session"
+                        className="px-3 text-xs"
+                        icon={<Square size={14} />}
+                      >
+                        Finish
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="md"
+                        onClick={() => resetTimer()}
+                        title="Reset Timer"
+                        className="px-2.5 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                        aria-label="Reset"
+                      >
+                        <RotateCcw size={15} />
+                      </Button>
+                    </>
+                  )}
+                </div>
+
+              </div>
+            )}
+          </Card>
+
+          {/* Focus Statistics Card */}
+          <Card>
+            <div className="p-4 sm:p-5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] mb-4">
+                Focus Statistics
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 bg-[var(--surface-raised)] rounded-[var(--radius)] text-center">
+                  <p className="text-base font-semibold text-[var(--text-primary)]">
+                    {Math.floor(todayMinutes / 60)}h {todayMinutes % 60}m
+                  </p>
+                  <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Today's Focus</p>
+                </div>
+                <div className="p-3 bg-[var(--surface-raised)] rounded-[var(--radius)] text-center">
+                  <p className="text-base font-semibold text-[var(--text-primary)]">
+                    {Math.floor(weekMinutes / 60)}h {weekMinutes % 60}m
+                  </p>
+                  <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">This Week</p>
+                </div>
+                <div className="p-3 bg-[var(--surface-raised)] rounded-[var(--radius)] text-center">
+                  <p className="text-base font-semibold text-[var(--text-primary)]">
+                    {totalSessionsCount}
+                  </p>
+                  <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Total Sessions</p>
+                </div>
+                <div className="p-3 bg-[var(--surface-raised)] rounded-[var(--radius)] text-center">
+                  <p className="text-base font-semibold text-[var(--text-primary)]">
+                    {averageDuration}m
+                  </p>
+                  <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Avg Duration</p>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          </Card>
 
-        {/* Quick Summary Metrics Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden w-full mb-8">
-          <div className="bg-[var(--surface)] p-3 text-center">
-            <p className="text-lg font-semibold text-[var(--text-primary)]">
-              {Math.floor(todayMinutes / 60)}h {todayMinutes % 60}m
-            </p>
-            <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Today's Focus</p>
-          </div>
-          <div className="bg-[var(--surface)] p-3 text-center">
-            <p className="text-lg font-semibold text-[var(--text-primary)]">
-              {Math.floor(weekMinutes / 60)}h {weekMinutes % 60}m
-            </p>
-            <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">This Week</p>
-          </div>
-          <div className="bg-[var(--surface)] p-3 text-center">
-            <p className="text-lg font-semibold text-[var(--text-primary)]">
-              {totalSessionsCount}
-            </p>
-            <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Total Sessions</p>
-          </div>
-          <div className="bg-[var(--surface)] p-3 text-center">
-            <p className="text-lg font-semibold text-[var(--text-primary)]">
-              {averageDuration}m
-            </p>
-            <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">Avg Duration</p>
-          </div>
         </div>
 
-        {/* Focus History Section */}
-        <div className="w-full">
-          <div className="flex items-center justify-between mb-3 px-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
-              <History size={13} className="text-[var(--accent)]" />
-              Focus History
-            </h3>
-            <span className="text-[11px] text-[var(--text-tertiary)]">
-              {sessions.length} recorded
-            </span>
-          </div>
-
-          {sessions.length === 0 ? (
-            <Card className="py-8 text-center" variant="subtle">
-              <p className="text-xs text-[var(--text-tertiary)]">No focus sessions recorded yet. Start your first session above!</p>
-            </Card>
-          ) : (
-            <Card padding="none" className="overflow-hidden">
-              <div className="divide-y divide-[var(--border)] max-h-72 overflow-y-auto custom-scrollbar">
-                {sessions.slice(0, 15).map(session => {
-                  const dateObj = parseISO(session.completedAt);
-                  const isDateToday = isToday(dateObj);
-                  const isDateYesterday = isYesterday(dateObj);
-                  const dateLabel = isDateToday ? 'Today' : isDateYesterday ? 'Yesterday' : format(dateObj, 'MMM d');
-                  const timeLabel = format(dateObj, 'h:mm a');
-
-                  return (
-                    <div key={session.id} className="flex items-center justify-between px-4 py-3 hover:bg-[var(--surface-raised)] transition-colors">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-7 h-7 rounded-full bg-[var(--accent-dim)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                          <Clock size={13} />
-                        </div>
-                        <div className="min-w-0 pr-2">
-                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                            {session.taskTitle || 'Deep Work Session'}
-                          </p>
-                          <p className="text-[10px] text-[var(--text-tertiary)] mt-0.5">
-                            {dateLabel} at {timeLabel}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs font-semibold text-[var(--text-primary)] font-mono">
-                          {session.actualMinutes}m
-                        </span>
-                        <span className={cn(
-                          "text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase",
-                          session.status === 'interrupted' 
-                            ? "bg-[var(--warning-dim)] text-[var(--warning)]" 
-                            : "bg-[var(--success-dim)] text-[var(--success)]"
-                        )}>
-                          {session.status || 'Completed'}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+        {/* RIGHT COLUMN: Focus History (5 cols) */}
+        <div className="lg:col-span-5">
+          <Card className="h-full flex flex-col">
+            <div className="p-4 sm:p-5 border-b border-[var(--border)] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <History size={15} className="text-[var(--accent)]" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+                  Focus History
+                </h3>
               </div>
-            </Card>
-          )}
+              <span className="text-[11px] text-[var(--text-tertiary)] font-medium">
+                {sessions.length} recorded
+              </span>
+            </div>
+
+            <div className="p-4 flex-1">
+              {sessions.length === 0 ? (
+                <div className="py-12 px-4 text-center">
+                  <div className="w-10 h-10 rounded-full bg-[var(--surface-raised)] flex items-center justify-center text-[var(--text-tertiary)] mx-auto mb-3">
+                    <Clock size={18} />
+                  </div>
+                  <p className="text-xs font-medium text-[var(--text-secondary)]">No focus sessions yet</p>
+                  <p className="text-[11px] text-[var(--text-tertiary)] mt-1 max-w-[200px] mx-auto">
+                    Start your first session to build momentum and track flow time.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-[var(--border)] max-h-[480px] overflow-y-auto custom-scrollbar">
+                  {sessions.map(session => {
+                    const dateObj = parseISO(session.completedAt);
+                    const isDateToday = isToday(dateObj);
+                    const isDateYesterday = isYesterday(dateObj);
+                    const dateLabel = isDateToday ? 'Today' : isDateYesterday ? 'Yesterday' : format(dateObj, 'MMM d');
+                    const timeLabel = format(dateObj, 'h:mm a');
+
+                    return (
+                      <div key={session.id} className="flex items-center justify-between py-3 px-2 hover:bg-[var(--surface-raised)] rounded-[var(--radius)] transition-colors">
+                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                          <div className="w-7 h-7 rounded-full bg-[var(--accent-dim)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                            <Clock size={12} />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                              {session.taskTitle || 'Deep Work Session'}
+                            </p>
+                            <p className="text-[10px] text-[var(--text-tertiary)]">
+                              {dateLabel} · {timeLabel}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs font-semibold text-[var(--text-primary)] font-mono">
+                            {session.actualMinutes}m
+                          </span>
+                          <span className={cn(
+                            "text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase",
+                            session.status === 'interrupted' 
+                              ? "bg-[var(--warning-dim)] text-[var(--warning)]" 
+                              : "bg-[var(--success-dim)] text-[var(--success)]"
+                          )}>
+                            {session.status || 'Completed'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </Card>
         </div>
 
       </div>

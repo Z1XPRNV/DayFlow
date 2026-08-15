@@ -450,8 +450,15 @@ export default function Tasks() {
       ) : (
         <div className="flex flex-col bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden">
           {filteredTasks.length === 0 ? (
-            <div className="py-16 text-center text-[var(--text-secondary)] text-sm">
-              No tasks found. Try adjusting your search or filters.
+            <div className="py-16 text-center text-[var(--text-secondary)] text-sm flex flex-col items-center justify-center">
+              <p className="text-xs text-[var(--text-tertiary)] mb-3">
+                {tasks.length === 0 ? "No tasks yet. Create your first task to start organizing." : "No tasks match your current filters."}
+              </p>
+              {tasks.length === 0 && (
+                <Button size="sm" onClick={() => openAddModal()} icon={<Plus size={13} />}>
+                  Create your first task
+                </Button>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-[var(--border)]">
