@@ -157,137 +157,169 @@ ALTER TABLE public.planner_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.focus_sessions ENABLE ROW LEVEL SECURITY;
 
 -- Profiles Policies
+DROP POLICY IF EXISTS "Users can view their own profile" ON public.profiles;
 CREATE POLICY "Users can view their own profile"
   ON public.profiles FOR SELECT
   USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can insert their own profile" ON public.profiles;
 CREATE POLICY "Users can insert their own profile"
   ON public.profiles FOR INSERT
   WITH CHECK (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can update their own profile" ON public.profiles;
 CREATE POLICY "Users can update their own profile"
   ON public.profiles FOR UPDATE
   USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can delete their own profile" ON public.profiles;
 CREATE POLICY "Users can delete their own profile"
   ON public.profiles FOR DELETE
   USING (auth.uid() = id);
 
 -- Tasks Policies
+DROP POLICY IF EXISTS "Users can view their own tasks" ON public.tasks;
 CREATE POLICY "Users can view their own tasks"
   ON public.tasks FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own tasks" ON public.tasks;
 CREATE POLICY "Users can insert their own tasks"
   ON public.tasks FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own tasks" ON public.tasks;
 CREATE POLICY "Users can update their own tasks"
   ON public.tasks FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own tasks" ON public.tasks;
 CREATE POLICY "Users can delete their own tasks"
   ON public.tasks FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Habits Policies
+DROP POLICY IF EXISTS "Users can view their own habits" ON public.habits;
 CREATE POLICY "Users can view their own habits"
   ON public.habits FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own habits" ON public.habits;
 CREATE POLICY "Users can insert their own habits"
   ON public.habits FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own habits" ON public.habits;
 CREATE POLICY "Users can update their own habits"
   ON public.habits FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own habits" ON public.habits;
 CREATE POLICY "Users can delete their own habits"
   ON public.habits FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Habit Completions Policies
+DROP POLICY IF EXISTS "Users can view their own habit completions" ON public.habit_completions;
 CREATE POLICY "Users can view their own habit completions"
   ON public.habit_completions FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own habit completions" ON public.habit_completions;
 CREATE POLICY "Users can insert their own habit completions"
   ON public.habit_completions FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own habit completions" ON public.habit_completions;
 CREATE POLICY "Users can update their own habit completions"
   ON public.habit_completions FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own habit completions" ON public.habit_completions;
 CREATE POLICY "Users can delete their own habit completions"
   ON public.habit_completions FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Goals Policies
+DROP POLICY IF EXISTS "Users can view their own goals" ON public.goals;
 CREATE POLICY "Users can view their own goals"
   ON public.goals FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own goals" ON public.goals;
 CREATE POLICY "Users can insert their own goals"
   ON public.goals FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own goals" ON public.goals;
 CREATE POLICY "Users can update their own goals"
   ON public.goals FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own goals" ON public.goals;
 CREATE POLICY "Users can delete their own goals"
   ON public.goals FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Goal Milestones Policies
+DROP POLICY IF EXISTS "Users can view their own goal milestones" ON public.goal_milestones;
 CREATE POLICY "Users can view their own goal milestones"
   ON public.goal_milestones FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own goal milestones" ON public.goal_milestones;
 CREATE POLICY "Users can insert their own goal milestones"
   ON public.goal_milestones FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own goal milestones" ON public.goal_milestones;
 CREATE POLICY "Users can update their own goal milestones"
   ON public.goal_milestones FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own goal milestones" ON public.goal_milestones;
 CREATE POLICY "Users can delete their own goal milestones"
   ON public.goal_milestones FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Planner Blocks Policies
+DROP POLICY IF EXISTS "Users can view their own planner blocks" ON public.planner_blocks;
 CREATE POLICY "Users can view their own planner blocks"
   ON public.planner_blocks FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own planner blocks" ON public.planner_blocks;
 CREATE POLICY "Users can insert their own planner blocks"
   ON public.planner_blocks FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own planner blocks" ON public.planner_blocks;
 CREATE POLICY "Users can update their own planner blocks"
   ON public.planner_blocks FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own planner blocks" ON public.planner_blocks;
 CREATE POLICY "Users can delete their own planner blocks"
   ON public.planner_blocks FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Focus Sessions Policies
+DROP POLICY IF EXISTS "Users can view their own focus sessions" ON public.focus_sessions;
 CREATE POLICY "Users can view their own focus sessions"
   ON public.focus_sessions FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own focus sessions" ON public.focus_sessions;
 CREATE POLICY "Users can insert their own focus sessions"
   ON public.focus_sessions FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own focus sessions" ON public.focus_sessions;
 CREATE POLICY "Users can update their own focus sessions"
   ON public.focus_sessions FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own focus sessions" ON public.focus_sessions;
 CREATE POLICY "Users can delete their own focus sessions"
   ON public.focus_sessions FOR DELETE
   USING (auth.uid() = user_id);
@@ -328,6 +360,11 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS set_profiles_updated_at ON public.profiles;
 CREATE TRIGGER set_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+DROP TRIGGER IF EXISTS set_tasks_updated_at ON public.tasks;
 CREATE TRIGGER set_tasks_updated_at BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+DROP TRIGGER IF EXISTS set_goals_updated_at ON public.goals;
 CREATE TRIGGER set_goals_updated_at BEFORE UPDATE ON public.goals FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
