@@ -154,7 +154,7 @@ export default function Settings() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dayflow-backup-${new Date().toISOString().split('T')[0]}.json`;
+    a.download = `zeninflow-backup-${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -191,7 +191,7 @@ export default function Settings() {
         alert('Data imported successfully into your account!');
         navigate('/');
       } catch {
-        alert('Invalid JSON file format. Please ensure it is a valid DayFlow export file.');
+        alert('Invalid JSON file format. Please ensure it is a valid ZeninFlow export file.');
       }
     };
     reader.readAsText(file);
@@ -218,7 +218,7 @@ export default function Settings() {
                 label="Display Name"
                 value={name}
                 onChange={e => setName(e.target.value)}
-                placeholder="What should DayFlow call you?"
+                placeholder="What should ZeninFlow call you?"
               />
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -388,7 +388,7 @@ export default function Settings() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 last:pb-0">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[var(--text-primary)]">Import Backup</p>
-                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Restore DayFlow data from a previous JSON backup snapshot into your current account.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Restore ZeninFlow data from a previous JSON backup snapshot into your current account.</p>
                 </div>
                 <div className="relative shrink-0 flex justify-end sm:justify-start">
                   <input 
@@ -419,7 +419,7 @@ export default function Settings() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-[var(--text-primary)]">Load Demo Workspace</p>
-                <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Populate DayFlow with realistic sample tasks, habits, goals, schedules, and focus sessions to explore all features.</p>
+                <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Populate ZeninFlow with realistic sample tasks, habits, goals, schedules, and focus sessions to explore all features.</p>
               </div>
               <div className="flex justify-end sm:justify-start shrink-0">
                 <Button variant="secondary" size="sm" onClick={() => setIsLoadDemoOpen(true)}>
@@ -488,7 +488,7 @@ export default function Settings() {
               <Info size={16} />
             </div>
             <div className="text-xs text-[var(--text-secondary)]">
-              <p className="font-semibold text-[var(--text-primary)]">DayFlow Production OS · Version 2.0</p>
+              <p className="font-semibold text-[var(--text-primary)]">ZeninFlow · Version 2.0</p>
               <p className="text-[var(--text-tertiary)] mt-0.5">Multi-user personal productivity system with PostgreSQL Row Level Security. All records are strictly encrypted and isolated to your authenticated account.</p>
             </div>
           </div>
@@ -502,7 +502,7 @@ export default function Settings() {
         onClose={() => setIsLoadDemoOpen(false)}
         onConfirm={handleLoadDemoData}
         title="Load demo data?"
-        message="This will add realistic sample tasks, habits, goals, schedules, and focus sessions to your DayFlow workspace."
+        message="This will add realistic sample tasks, habits, goals, schedules, and focus sessions to your ZeninFlow workspace."
         confirmLabel="Load Demo Data"
         variant="info"
       />
@@ -532,7 +532,7 @@ export default function Settings() {
         onClose={() => setIsLogoutOpen(false)}
         onConfirm={handleLogout}
         title="Sign Out"
-        message="Are you sure you want to sign out of DayFlow on this device?"
+        message="Are you sure you want to sign out of ZeninFlow on this device?"
         confirmLabel="Sign Out"
         variant="warning"
       />

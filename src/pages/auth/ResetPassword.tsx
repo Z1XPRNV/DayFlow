@@ -51,7 +51,7 @@ export default function ResetPassword() {
             Set new password
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1.5">
-            Choose a new secure password for your DayFlow account
+            Choose a new secure password for your ZeninFlow account
           </p>
         </div>
 

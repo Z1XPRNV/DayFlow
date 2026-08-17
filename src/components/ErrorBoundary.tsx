@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('DayFlow Error Boundary caught an error:', error, errorInfo);
+    console.error('ZeninFlow Error Boundary caught an error:', error, errorInfo);
   }
 
   private handleReset = () => {
@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<Props, State> {
             Something unexpected occurred
           </h1>
           <p className="text-xs text-[var(--text-secondary)] max-w-md mb-6 leading-relaxed">
-            DayFlow encountered an issue while rendering this view. Your saved data remains safe in the database.
+            ZeninFlow encountered an issue while rendering this view. Your saved data remains safe in the database.
           </p>
 
           <Button onClick={this.handleReset} icon={<RotateCcw size={14} />}>

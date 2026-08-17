@@ -2,8 +2,8 @@ import type { User, Session, AuthChangeEvent } from '@supabase/supabase-js';
 import { generateUUID } from './utils';
 
 // Local storage keys for mock multi-user simulation
-const MOCK_USERS_KEY = 'dayflow_mock_auth_users';
-const MOCK_SESSION_KEY = 'dayflow_mock_auth_session';
+const MOCK_USERS_KEY = 'zeninflow_mock_auth_users';
+const MOCK_SESSION_KEY = 'zeninflow_mock_auth_session';
 
 interface StoredMockUser {
   id: string;
@@ -19,7 +19,7 @@ interface StoredMockUser {
 // Helpers
 function getStoredUsers(): StoredMockUser[] {
   try {
-    const raw = localStorage.getItem(MOCK_USERS_KEY);
+    const raw = localStorage.getItem(MOCK_USERS_KEY) || localStorage.getItem('dayflow_mock_auth_users');
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -32,7 +32,7 @@ function saveStoredUsers(users: StoredMockUser[]) {
 
 function getStoredSession(): Session | null {
   try {
-    const raw = localStorage.getItem(MOCK_SESSION_KEY);
+    const raw = localStorage.getItem(MOCK_SESSION_KEY) || localStorage.getItem('dayflow_mock_auth_session');
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -44,6 +44,7 @@ function saveStoredSession(session: Session | null) {
     localStorage.setItem(MOCK_SESSION_KEY, JSON.stringify(session));
   } else {
     localStorage.removeItem(MOCK_SESSION_KEY);
+    localStorage.removeItem('dayflow_mock_auth_session');
   }
 }
 
@@ -67,7 +68,7 @@ function notifyAuthChange(event: AuthChangeEvent, session: Session | null) {
 // Mock Table Data Store isolated strictly by user_id
 function getTableData(userId: string, table: string): any[] {
   try {
-    const raw = localStorage.getItem(`dayflow_db_${userId}_${table}`);
+    const raw = localStorage.getItem(`zeninflow_db_${userId}_${table}`) || localStorage.getItem(`dayflow_db_${userId}_${table}`);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -75,7 +76,7 @@ function getTableData(userId: string, table: string): any[] {
 }
 
 function saveTableData(userId: string, table: string, data: any[]) {
-  localStorage.setItem(`dayflow_db_${userId}_${table}`, JSON.stringify(data));
+  localStorage.setItem(`zeninflow_db_${userId}_${table}`, JSON.stringify(data));
 }
 
 export const mockSupabase = {

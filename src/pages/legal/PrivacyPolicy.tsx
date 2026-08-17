@@ -13,13 +13,13 @@ export default function PrivacyPolicy() {
             <div className="w-8 h-8 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--accent)] flex items-center justify-center shadow-xs">
               <Sparkles size={16} />
             </div>
-            <span className="font-bold text-base">DayFlow</span>
+            <span className="font-bold text-base">ZeninFlow</span>
           </div>
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
           >
-            <ArrowLeft size={13} /> Back to DayFlow
+            <ArrowLeft size={13} /> Back to ZeninFlow
           </Link>
         </div>
 
@@ -44,7 +44,7 @@ export default function PrivacyPolicy() {
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-[var(--text-primary)]">1. Information We Collect</h2>
             <p>
-              DayFlow operates with a strict data minimization philosophy. We collect only the information necessary to provide your productivity workspace:
+              ZeninFlow operates with a strict data minimization philosophy. We collect only the information necessary to provide your productivity workspace:
             </p>
             <ul className="list-disc pl-5 space-y-1 text-xs">
               <li><strong>Account Credentials:</strong> Email address and authentication credentials stored securely via Supabase Auth.</li>
@@ -63,7 +63,7 @@ export default function PrivacyPolicy() {
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-[var(--text-primary)]">3. Data Security & Row Level Security (RLS)</h2>
             <p>
-              All database records in DayFlow are protected by PostgreSQL Row Level Security (RLS). Every query requires cryptographic verification of your Supabase authentication token, preventing any other user from viewing or modifying your private data.
+              All database records in ZeninFlow are protected by PostgreSQL Row Level Security (RLS). Every query requires cryptographic verification of your Supabase authentication token, preventing any other user from viewing or modifying your private data.
             </p>
           </section>
 
@@ -80,15 +80,15 @@ export default function PrivacyPolicy() {
               For privacy inquiries or data rights requests, please contact:
             </p>
             <p className="font-mono text-xs text-[var(--text-primary)] bg-[var(--surface)] p-3 rounded-[var(--radius)] border border-[var(--border)]">
-              Support Email: [CONTACT_EMAIL, e.g. privacy@dayflow.app]<br />
-              Entity: [LEGAL_ENTITY_NAME, e.g. DayFlow Productivity Technologies, Inc.]<br />
+              Support Email: [CONTACT_EMAIL, e.g. privacy@zeninflow.app]<br />
+              Entity: [LEGAL_ENTITY_NAME, e.g. ZeninFlow Productivity Technologies, Inc.]<br />
               Jurisdiction: [GOVERNING_JURISDICTION, e.g. Delaware, USA]
             </p>
           </section>
         </div>
 
         <div className="pt-8 border-t border-[var(--border)] text-xs text-[var(--text-tertiary)] flex justify-between">
-          <span>&copy; {new Date().getFullYear()} DayFlow. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} ZeninFlow. All rights reserved.</span>
           <div className="space-x-3">
             <Link to="/terms" className="hover:text-[var(--text-primary)]">Terms</Link>
             <Link to="/support" className="hover:text-[var(--text-primary)]">Support</Link>

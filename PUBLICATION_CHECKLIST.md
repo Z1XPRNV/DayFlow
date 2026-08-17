@@ -1,6 +1,6 @@
-# DayFlow — Pre-Launch Publication Checklist
+# ZeninFlow — Pre-Launch Publication Checklist
 
-This checklist audits the readiness of the DayFlow multi-user release, clearly separating items handled automatically by the codebase from tasks that require owner configuration.
+This checklist audits the readiness of the ZeninFlow multi-user release, clearly separating items handled automatically by the codebase from tasks that require owner configuration.
 
 ---
 
@@ -32,7 +32,7 @@ This checklist audits the readiness of the DayFlow multi-user release, clearly s
 - [ ] **Configure Production Authentication URLs**: Add your production domain in Supabase Auth → URL Configuration.
 - [ ] **Configure SMTP Email Delivery**: Set up a custom email provider (Resend, SendGrid, Postmark) in Supabase for production verification and password reset emails.
 - [ ] **Update Legal Placeholders**: Replace `[COMPANY_NAME]`, `[CONTACT_EMAIL]`, and `[GOVERNING_LAW]` in `src/pages/legal/PrivacyPolicy.tsx`, `TermsOfService.tsx`, and `Support.tsx`.
-- [ ] **Custom Domain & SSL**: Attach custom domain (e.g., `dayflow.app`) with SSL certificates.
+- [ ] **Custom Domain & SSL**: Attach custom domain (e.g., `zeninflow.app`) with SSL certificates.
 
 ---
 

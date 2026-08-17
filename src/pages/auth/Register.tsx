@@ -61,7 +61,7 @@ export default function Register() {
             <Sparkles size={22} />
           </div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Create your DayFlow account
+            Create your ZeninFlow account
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1.5">
             Your private, secure workspace for tasks, habits, and focus

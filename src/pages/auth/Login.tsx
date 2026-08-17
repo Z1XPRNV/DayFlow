@@ -45,7 +45,7 @@ export default function Login() {
             <Sparkles size={22} />
           </div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-            Welcome back to DayFlow
+            Welcome back to ZeninFlow
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1.5">
             Log in to your private personal productivity workspace

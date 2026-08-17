@@ -1,13 +1,13 @@
-# DayFlow — Production Deployment Guide
+# ZeninFlow — Production Deployment Guide
 
-This guide provides end-to-end instructions for deploying DayFlow with Supabase to production on platforms such as Vercel, Netlify, Cloudflare Pages, or AWS Amplify.
+This guide provides end-to-end instructions for deploying ZeninFlow with Supabase to production on platforms such as Vercel, Netlify, Cloudflare Pages, or AWS Amplify.
 
 ---
 
 ## 1. Create and Configure Supabase Project
 
 1. Log in to [Supabase](https://supabase.com) and click **New Project**.
-2. Set a Project Name (e.g. `dayflow-production`) and secure Database Password.
+2. Set a Project Name (e.g. `zeninflow-production`) and secure Database Password.
 3. Choose the region closest to your primary user base.
 4. Once provisioned, navigate to **Project Settings → API**:
    - Copy **Project URL** (`https://<project-id>.supabase.co`).
@@ -28,9 +28,9 @@ This guide provides end-to-end instructions for deploying DayFlow with Supabase 
 ## 3. Configure Supabase Authentication
 
 1. Go to **Authentication → URL Configuration**.
-2. Set **Site URL** to your production domain (e.g. `https://app.dayflow.com` or `https://dayflow.vercel.app`).
+2. Set **Site URL** to your production domain (e.g. `https://app.zeninflow.com` or `https://zeninflow.vercel.app`).
 3. Under **Redirect URLs**, add:
-   - `https://app.dayflow.com/**`
+   - `https://app.zeninflow.com/**`
    - `http://localhost:5173/**` (for local development)
 4. (Optional) In **Authentication → Providers → Email**:
    - Configure your custom SMTP server (Resend, SendGrid, Postmark) for production email delivery.
@@ -40,7 +40,7 @@ This guide provides end-to-end instructions for deploying DayFlow with Supabase 
 ## 4. Deploy Frontend Application
 
 ### Deploying on Vercel (Recommended):
-1. Import your DayFlow GitHub repository into Vercel.
+1. Import your ZeninFlow GitHub repository into Vercel.
 2. Framework Preset: **Vite**.
 3. Build Command: `npm run build`
 4. Output Directory: `dist`

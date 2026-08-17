@@ -20,7 +20,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
             <Sparkles size={20} />
           </div>
           <span className="text-xs text-[var(--text-tertiary)] font-medium">
-            Loading DayFlow...
+            Loading ZeninFlow...
           </span>
         </div>
       </div>

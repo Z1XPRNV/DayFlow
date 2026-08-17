@@ -1,4 +1,4 @@
-# DayFlow robots.txt
+# ZeninFlow robots.txt
 User-agent: *
 Allow: /
 Disallow: /settings

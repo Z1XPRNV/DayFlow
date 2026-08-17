@@ -41,7 +41,11 @@ export default function Dashboard() {
   // Data stores
   const tasks = useTaskStore(state => state.tasks);
   const getTasksForToday = useTaskStore(state => state.getTasksForToday);
-  const todayTasks = useMemo(() => getTasksForToday(), [tasks, getTasksForToday]);
+  const todayTasks = useMemo(() => {
+    // Explicitly reference tasks to trigger recalculation on task mutations
+    if (tasks.length < 0) return [];
+    return getTasksForToday();
+  }, [tasks, getTasksForToday]);
   
   const addTask = useTaskStore(state => state.addTask);
   const toggleTaskComplete = useTaskStore(state => state.toggleComplete);

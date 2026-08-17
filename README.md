@@ -1,6 +1,6 @@
-# DayFlow — Personal Productivity OS (Production Multi-User Edition)
+# ZeninFlow — Personal Productivity OS (Production Multi-User Edition)
 
-DayFlow is a minimalist, local-first, multi-user personal productivity operating system designed for deep work, habit formation, and goal execution.
+ZeninFlow is a minimalist, local-first, multi-user personal productivity operating system designed for deep work, habit formation, and goal execution.
 
 Powered by **React 19, TypeScript, Vite, Tailwind CSS, Zustand, and Supabase (PostgreSQL with Row Level Security)**.
 
@@ -43,8 +43,8 @@ Powered by **React 19, TypeScript, Vite, Tailwind CSS, Zustand, and Supabase (Po
 
 ### 2. Clone and Install Dependencies
 ```bash
-git clone https://github.com/your-username/dayflow.git
-cd dayflow
+git clone https://github.com/your-username/zeninflow.git
+cd zeninflow
 npm install
 ```
 
@@ -60,7 +60,7 @@ VITE_SUPABASE_URL=https://your-project-ref.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key-here
 ```
 
-> **Note**: If run without Supabase credentials, DayFlow automatically engages a built-in multi-user mock simulation layer so you can evaluate registration, multi-account isolation, and data management immediately.
+> **Note**: If run without Supabase credentials, ZeninFlow automatically engages a built-in multi-user mock simulation layer so you can evaluate registration, multi-account isolation, and data management immediately.
 
 ### 4. Run Development Server
 ```bash

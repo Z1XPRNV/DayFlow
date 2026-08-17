@@ -27,7 +27,7 @@ export default function NotFound() {
 
       <div className="mt-16 flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
         <Sparkles size={14} className="text-[var(--accent)]" />
-        <span>DayFlow OS</span>
+        <span>ZeninFlow OS</span>
       </div>
     </div>
   );

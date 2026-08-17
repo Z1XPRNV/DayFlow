@@ -151,7 +151,7 @@ export default function Onboarding() {
       
       <div className="absolute top-8 left-8 flex items-center gap-2">
         <Sparkles size={16} className="text-[var(--accent)]" />
-        <span className="font-bold text-sm text-[var(--text-primary)]">DayFlow</span>
+        <span className="font-bold text-sm text-[var(--text-primary)]">ZeninFlow</span>
       </div>
 
       <div className="absolute top-8 right-8">
@@ -187,7 +187,7 @@ export default function Onboarding() {
                 What should we call you?
               </h1>
               <p className="text-sm text-[var(--text-secondary)] mt-2">
-                This helps DayFlow personalize your daily briefings and greetings.
+                This helps ZeninFlow personalize your daily briefings and greetings.
               </p>
             </div>
 
@@ -237,7 +237,7 @@ export default function Onboarding() {
                 When do you typically work?
               </h1>
               <p className="text-sm text-[var(--text-secondary)] mt-2">
-                DayFlow aligns your calendar blocks and score around your working window.
+                ZeninFlow aligns your calendar blocks and score around your working window.
               </p>
             </div>
 

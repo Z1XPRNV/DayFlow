@@ -13,13 +13,13 @@ export default function AccountDeletion() {
             <div className="w-8 h-8 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--accent)] flex items-center justify-center shadow-xs">
               <Sparkles size={16} />
             </div>
-            <span className="font-bold text-base">DayFlow</span>
+            <span className="font-bold text-base">ZeninFlow</span>
           </div>
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
           >
-            <ArrowLeft size={13} /> Back to DayFlow
+            <ArrowLeft size={13} /> Back to ZeninFlow
           </Link>
         </div>
 
@@ -37,10 +37,10 @@ export default function AccountDeletion() {
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-[var(--text-primary)]">Self-Service Account Deletion</h2>
             <p>
-              DayFlow provides full self-service account deletion directly inside the application:
+              ZeninFlow provides full self-service account deletion directly inside the application:
             </p>
             <ol className="list-decimal pl-5 space-y-1.5 text-xs">
-              <li>Log in to your DayFlow account.</li>
+              <li>Log in to your ZeninFlow account.</li>
               <li>Navigate to <strong>Settings</strong> from the main navigation sidebar.</li>
               <li>Scroll down to the <strong>Data Management & Danger Zone</strong> section.</li>
               <li>Click <strong>Delete Account</strong> and confirm the warning prompt.</li>
@@ -65,14 +65,14 @@ export default function AccountDeletion() {
               If you cannot access your account or require assisted data erasure in compliance with GDPR/CCPA regulations, please email our support team with the subject "Data Deletion Request":
             </p>
             <p className="font-mono text-xs text-[var(--text-primary)] bg-[var(--surface)] p-3 rounded-[var(--radius)] border border-[var(--border)]">
-              Email: [PRIVACY_EMAIL, e.g. privacy@dayflow.app]<br />
-              Requirement: Please send the request from the email address registered to your DayFlow account.
+              Email: [PRIVACY_EMAIL, e.g. privacy@zeninflow.app]<br />
+              Requirement: Please send the request from the email address registered to your ZeninFlow account.
             </p>
           </section>
         </div>
 
         <div className="pt-8 border-t border-[var(--border)] text-xs text-[var(--text-tertiary)] flex justify-between">
-          <span>&copy; {new Date().getFullYear()} DayFlow. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} ZeninFlow. All rights reserved.</span>
           <div className="space-x-3">
             <Link to="/privacy" className="hover:text-[var(--text-primary)]">Privacy</Link>
             <Link to="/terms" className="hover:text-[var(--text-primary)]">Terms</Link>

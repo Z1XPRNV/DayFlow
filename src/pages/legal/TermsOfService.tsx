@@ -13,13 +13,13 @@ export default function TermsOfService() {
             <div className="w-8 h-8 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--accent)] flex items-center justify-center shadow-xs">
               <Sparkles size={16} />
             </div>
-            <span className="font-bold text-base">DayFlow</span>
+            <span className="font-bold text-base">ZeninFlow</span>
           </div>
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
           >
-            <ArrowLeft size={13} /> Back to DayFlow
+            <ArrowLeft size={13} /> Back to ZeninFlow
           </Link>
         </div>
 
@@ -44,7 +44,7 @@ export default function TermsOfService() {
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-[var(--text-primary)]">1. Acceptance of Terms</h2>
             <p>
-              By accessing or using DayFlow ("the Service"), operated by [COMPANY_NAME] ("we", "us"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not access the Service.
+              By accessing or using ZeninFlow ("the Service"), operated by [COMPANY_NAME] ("we", "us"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not access the Service.
             </p>
           </section>
 
@@ -58,14 +58,14 @@ export default function TermsOfService() {
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-[var(--text-primary)]">3. User Content & Intellectual Property</h2>
             <p>
-              You retain all rights and ownership to the tasks, goals, habits, notes, and productivity content you submit to DayFlow. We claim no intellectual property rights over your workspace content.
+              You retain all rights and ownership to the tasks, goals, habits, notes, and productivity content you submit to ZeninFlow. We claim no intellectual property rights over your workspace content.
             </p>
           </section>
 
           <section className="space-y-2">
             <h2 className="text-base font-semibold text-[var(--text-primary)]">4. Service Availability & Disclaimers</h2>
             <p>
-              The Service is provided on an "AS IS" and "AS AVAILABLE" basis without warranties of any kind. While we design DayFlow with robust database replication and automated backups, we recommend utilizing the JSON Export tool regularly for critical workflows.
+              The Service is provided on an "AS IS" and "AS AVAILABLE" basis without warranties of any kind. While we design ZeninFlow with robust database replication and automated backups, we recommend utilizing the JSON Export tool regularly for critical workflows.
             </p>
           </section>
 
@@ -78,7 +78,7 @@ export default function TermsOfService() {
         </div>
 
         <div className="pt-8 border-t border-[var(--border)] text-xs text-[var(--text-tertiary)] flex justify-between">
-          <span>&copy; {new Date().getFullYear()} DayFlow. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} ZeninFlow. All rights reserved.</span>
           <div className="space-x-3">
             <Link to="/privacy" className="hover:text-[var(--text-primary)]">Privacy</Link>
             <Link to="/support" className="hover:text-[var(--text-primary)]">Support</Link>

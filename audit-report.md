@@ -1,4 +1,4 @@
-# DayFlow — Production Multi-User Release Audit Report
+# ZeninFlow — Production Multi-User Release Audit Report
 
 **Date**: August 15, 2026  
 **Status**: Production Ready  
@@ -16,13 +16,13 @@
 - **Loading Resolution**: Prevents premature redirection during initial Supabase session check.
 
 ### Multi-Account Data Isolation Test (Mandatory Test)
-1. **Account A (`alex@dayflow.test`)**:
+1. **Account A (`alex@zeninflow.test`)**:
    - Created 3 tasks across Kanban stages (Backlog, Today, Done).
    - Created 2 habits and recorded completions for today.
    - Created a goal with 2 milestones.
    - Scheduled 2 calendar blocks in the Planner.
    - Completed a 25-minute focus session.
-2. **Account B (`sarah@dayflow.test`)**:
+2. **Account B (`sarah@zeninflow.test`)**:
    - Registered as a separate user.
    - Initial workspace loaded with **0 tasks, 0 habits, 0 completions, 0 goals, 0 time blocks, 0 focus history, and 0 analytics data**.
    - Created Account B's own tasks and habits.
