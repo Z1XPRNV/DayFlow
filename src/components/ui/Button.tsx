@@ -16,7 +16,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          'inline-flex items-center gap-2 font-medium transition-colors disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]',
+          'inline-flex items-center justify-center gap-2 font-medium transition-colors whitespace-nowrap shrink-0 select-none disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]',
           {
             'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]': variant === 'primary' || variant === 'purple',
             'bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--surface-raised)]': variant === 'secondary',

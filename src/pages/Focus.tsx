@@ -308,27 +308,49 @@ export default function Focus() {
                     const timeLabel = format(dateObj, 'h:mm a');
 
                     return (
-                      <div key={session.id} className="flex items-center justify-between py-3 px-2 hover:bg-[var(--surface-raised)] rounded-[var(--radius)] transition-colors">
-                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                      <div 
+                        key={session.id} 
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 py-3 sm:py-3 px-2.5 sm:px-2 hover:bg-[var(--surface-raised)] rounded-[var(--radius)] transition-colors"
+                      >
+                        {/* Left Info: Icon + Title & Timestamp */}
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <div className="w-7 h-7 rounded-full bg-[var(--accent-dim)] text-[var(--accent)] flex items-center justify-center shrink-0">
                             <Clock size={12} />
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                              {session.taskTitle || 'Deep Work Session'}
-                            </p>
-                            <p className="text-[10px] text-[var(--text-tertiary)]">
-                              {dateLabel} · {timeLabel}
-                            </p>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between sm:justify-start gap-2">
+                              <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                                {session.taskTitle || 'Deep Work Session'}
+                              </p>
+                              {/* Status badge on mobile */}
+                              <span className={cn(
+                                "sm:hidden text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase shrink-0",
+                                session.status === 'interrupted' 
+                                  ? "bg-[var(--warning-dim)] text-[var(--warning)]" 
+                                  : "bg-[var(--success-dim)] text-[var(--success)]"
+                              )}>
+                                {session.status || 'Completed'}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between sm:justify-start gap-2 mt-0.5">
+                              <p className="text-[10px] text-[var(--text-tertiary)]">
+                                {dateLabel} · {timeLabel}
+                              </p>
+                              {/* Duration on mobile */}
+                              <span className="sm:hidden text-xs font-semibold text-[var(--text-primary)] font-mono shrink-0">
+                                {session.actualMinutes}m
+                              </span>
+                            </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        {/* Right Stats (Desktop only) */}
+                        <div className="hidden sm:flex items-center gap-2.5 shrink-0">
                           <span className="text-xs font-semibold text-[var(--text-primary)] font-mono">
                             {session.actualMinutes}m
                           </span>
                           <span className={cn(
-                            "text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase",
+                            "text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase shrink-0",
                             session.status === 'interrupted' 
                               ? "bg-[var(--warning-dim)] text-[var(--warning)]" 
                               : "bg-[var(--success-dim)] text-[var(--success)]"

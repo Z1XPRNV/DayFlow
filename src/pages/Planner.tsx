@@ -347,9 +347,9 @@ export default function Planner() {
         </div>
         
         {/* Scrollable Time Grid */}
-        <div ref={scrollContainerRef} className="flex flex-1 overflow-y-auto custom-scrollbar relative">
+        <div ref={scrollContainerRef} className="flex flex-1 overflow-y-auto custom-scrollbar relative bg-[var(--bg)]">
           {/* Time Gutter */}
-          <div className="w-14 bg-[var(--bg-subtle)] border-r border-[var(--border)] shrink-0 pt-0 z-10 select-none">
+          <div className="w-14 bg-[var(--bg-subtle)] border-r border-[var(--border)] shrink-0 pt-0 z-10 select-none min-h-full">
             {hours.map(hour => (
               <div 
                 key={hour} 
@@ -364,7 +364,7 @@ export default function Planner() {
           </div>
           
           {/* Day Columns */}
-          <div className="flex flex-1 relative bg-[var(--bg)]">
+          <div className="flex flex-1 relative bg-[var(--bg)] min-h-full">
             {days.map((day) => {
               const dayStr = format(day, 'yyyy-MM-dd');
               

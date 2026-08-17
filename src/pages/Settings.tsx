@@ -270,19 +270,21 @@ export default function Settings() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="flex items-center justify-between py-2 border-b border-[var(--border)]">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2 border-b border-[var(--border)]">
+              <div className="min-w-0 flex-1">
                 <p className="text-xs text-[var(--text-tertiary)] uppercase font-semibold tracking-wider">Email Address</p>
-                <p className="text-sm font-medium text-[var(--text-primary)] mt-0.5">{user?.email || 'Logged in user'}</p>
+                <p className="text-sm font-medium text-[var(--text-primary)] mt-0.5 truncate">{user?.email || 'Logged in user'}</p>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setIsLogoutOpen(true)}
-                icon={<LogOut size={13} />}
-              >
-                Sign Out
-              </Button>
+              <div className="flex justify-end sm:justify-start shrink-0">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setIsLogoutOpen(true)}
+                  icon={<LogOut size={13} />}
+                >
+                  Sign Out
+                </Button>
+              </div>
             </div>
 
             {/* Change Password Form */}
@@ -334,13 +336,13 @@ export default function Settings() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-[var(--text-primary)]">Color Theme</p>
                 <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Switch between dark, light, or automatic system appearance.</p>
               </div>
               
-              <div className="flex gap-1 p-0.5 bg-[var(--surface-raised)] rounded-[var(--radius)] border border-[var(--border)]">
+              <div className="flex gap-1 p-0.5 bg-[var(--surface-raised)] rounded-[var(--radius)] border border-[var(--border)] self-start sm:self-auto shrink-0">
                 {['dark', 'light', 'system'].map(t => (
                   <button
                     key={t}
@@ -372,22 +374,24 @@ export default function Settings() {
           <CardContent>
             <div className="divide-y divide-[var(--border)]">
               
-              <div className="flex items-center justify-between py-3.5 first:pt-0">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[var(--text-primary)]">Export Account Backup</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Download a complete JSON snapshot of your private tasks, habits, goals, schedules, and focus history.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Download a complete JSON snapshot of your private tasks, habits, goals, schedules, and focus history.</p>
                 </div>
-                <Button variant="secondary" size="sm" onClick={handleExportData} icon={<ArrowUpRight size={13} />}>
-                  Export JSON
-                </Button>
+                <div className="flex justify-end sm:justify-start shrink-0">
+                  <Button variant="secondary" size="sm" onClick={handleExportData} icon={<ArrowUpRight size={13} />}>
+                    Export JSON
+                  </Button>
+                </div>
               </div>
               
-              <div className="flex items-center justify-between py-3.5 last:pb-0">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 last:pb-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[var(--text-primary)]">Import Backup</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Restore DayFlow data from a previous JSON backup snapshot into your current account.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Restore DayFlow data from a previous JSON backup snapshot into your current account.</p>
                 </div>
-                <div className="relative">
+                <div className="relative shrink-0 flex justify-end sm:justify-start">
                   <input 
                     type="file" 
                     accept=".json" 
@@ -413,14 +417,16 @@ export default function Settings() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-[var(--text-primary)]">Load Demo Workspace</p>
                 <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Populate DayFlow with realistic sample tasks, habits, goals, schedules, and focus sessions to explore all features.</p>
               </div>
-              <Button variant="secondary" size="sm" onClick={() => setIsLoadDemoOpen(true)}>
-                Load Demo Data
-              </Button>
+              <div className="flex justify-end sm:justify-start shrink-0">
+                <Button variant="secondary" size="sm" onClick={() => setIsLoadDemoOpen(true)}>
+                  Load Demo Data
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -436,34 +442,40 @@ export default function Settings() {
           <CardContent>
             <div className="divide-y divide-[var(--border)]">
               
-              <div className="flex items-center justify-between py-3.5 first:pt-0">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[var(--text-primary)]">Restart Onboarding</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Revisit the initial setup wizard to reconfigure your working hours and preferences without losing existing data.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Revisit the initial setup wizard to reconfigure your working hours and preferences without losing existing data.</p>
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => setIsRestartOnboardingOpen(true)}>
-                  Restart Setup
-                </Button>
+                <div className="flex justify-end sm:justify-start shrink-0">
+                  <Button variant="secondary" size="sm" onClick={() => setIsRestartOnboardingOpen(true)}>
+                    Restart Setup
+                  </Button>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between py-3.5">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[var(--danger)]">Reset All Data</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Permanently erase all your tasks, habits, goals, calendar blocks, and focus sessions from this account.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Permanently erase all your tasks, habits, goals, calendar blocks, and focus sessions from this account.</p>
                 </div>
-                <Button variant="danger" size="sm" onClick={() => setIsResetAllOpen(true)}>
-                  Reset All Data
-                </Button>
+                <div className="flex justify-end sm:justify-start shrink-0">
+                  <Button variant="danger" size="sm" onClick={() => setIsResetAllOpen(true)}>
+                    Reset All Data
+                  </Button>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between py-3.5 last:pb-0">
-                <div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 last:pb-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-[var(--danger)]">Delete Account</p>
-                  <p className="text-xs text-[var(--text-tertiary)]">Permanently delete your user profile and all associated private workspace data.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] mt-0.5">Permanently delete your user profile and all associated private workspace data.</p>
                 </div>
-                <Button variant="danger" size="sm" onClick={() => setIsDeleteAccountOpen(true)}>
-                  Delete Account
-                </Button>
+                <div className="flex justify-end sm:justify-start shrink-0">
+                  <Button variant="danger" size="sm" onClick={() => setIsDeleteAccountOpen(true)}>
+                    Delete Account
+                  </Button>
+                </div>
               </div>
 
             </div>

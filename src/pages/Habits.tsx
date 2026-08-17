@@ -204,40 +204,58 @@ export default function Habits() {
               return (
                 <div 
                   key={habit.id}
-                  className="flex items-center gap-3 sm:gap-4 py-3.5 px-4 sm:px-5 group hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
+                  className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 py-3.5 px-4 md:px-5 group hover:bg-[var(--surface-raised)] transition-colors cursor-pointer"
                   onClick={() => setDetailHabit(habit)}
                 >
-                  {/* Habit Icon */}
-                  <div 
-                    className="h-9 w-9 rounded-full flex items-center justify-center shrink-0 shadow-xs"
-                    style={{ backgroundColor: `${habit.color}22`, color: habit.color }}
-                  >
-                    <Icon className="w-4.5 h-4.5" />
-                  </div>
-                  
-                  {/* Habit Info */}
-                  <div className="flex-1 min-w-0 pr-2">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-[var(--text-primary)] truncate">{habit.name}</p>
-                      <button
-                        className="opacity-0 group-hover:opacity-100 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-all p-1"
-                        onClick={(e) => { e.stopPropagation(); openEditModal(habit); }}
-                        title="Edit habit"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                  {/* Habit Header & Info */}
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    {/* Habit Icon */}
+                    <div 
+                      className="h-9 w-9 rounded-full flex items-center justify-center shrink-0 shadow-xs"
+                      style={{ backgroundColor: `${habit.color}22`, color: habit.color }}
+                    >
+                      <Icon className="w-4.5 h-4.5" />
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-xs text-[var(--text-tertiary)]">
-                        {habit.currentStreak > 0 ? `${habit.currentStreak} day streak` : "Start today"}
-                      </span>
-                      <span className="text-[10px] text-[var(--text-tertiary)]">·</span>
-                      <span className="text-[11px] text-[var(--text-tertiary)] capitalize">{habit.frequency}</span>
+                    
+                    {/* Habit Info */}
+                    <div className="flex-1 min-w-0 pr-1">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-[var(--text-primary)] truncate">{habit.name}</p>
+                        <button
+                          className="opacity-0 group-hover:opacity-100 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition-all p-1"
+                          onClick={(e) => { e.stopPropagation(); openEditModal(habit); }}
+                          title="Edit habit"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-xs text-[var(--text-tertiary)]">
+                          {habit.currentStreak > 0 ? `${habit.currentStreak} day streak` : "Start today"}
+                        </span>
+                        <span className="text-[10px] text-[var(--text-tertiary)]">·</span>
+                        <span className="text-[11px] text-[var(--text-tertiary)] capitalize">{habit.frequency}</span>
+                      </div>
                     </div>
+
+                    {/* Big Today Toggle on Mobile (top-right next to habit name) */}
+                    <button
+                      onClick={(e) => handleToggleDate(habit.id, new Date(), e)}
+                      title={habit.completedToday ? "Mark as incomplete" : "Complete for today"}
+                      className={cn(
+                        "md:hidden shrink-0 flex items-center justify-center h-8 w-8 rounded-full border transition-all duration-150 ml-auto",
+                        habit.completedToday 
+                          ? "border-transparent text-white check-pop shadow-xs" 
+                          : "border-[var(--border-strong)] text-[var(--text-tertiary)] hover:border-[var(--accent)] hover:text-[var(--accent)] bg-[var(--surface)]"
+                      )}
+                      style={habit.completedToday ? { backgroundColor: habit.color || 'var(--accent)' } : {}}
+                    >
+                      <Check className={cn("w-4 h-4 transition-transform", habit.completedToday ? "scale-100" : "scale-75 opacity-40")} />
+                    </button>
                   </div>
 
                   {/* 7-Day Interactive Dots */}
-                  <div className="flex items-center gap-1 shrink-0 px-1 sm:px-3">
+                  <div className="flex items-center justify-between md:justify-start gap-1 md:gap-1.5 shrink-0 pt-2.5 md:pt-0 border-t border-[var(--border)]/40 md:border-t-0 px-0.5 md:px-3">
                     {weekDates.map((date, i) => {
                       const dateStr = format(date, 'yyyy-MM-dd');
                       const isDone = completions.some(c => c.habitId === habit.id && c.date === dateStr);
@@ -249,7 +267,7 @@ export default function Habits() {
                           type="button"
                           onClick={(e) => handleToggleDate(habit.id, date, e)}
                           title={`${format(date, 'EEEE, MMM d')}: ${isDone ? 'Completed' : 'Incomplete'}`}
-                          className="flex flex-col items-center gap-1 w-7 sm:w-8 py-1 rounded-[var(--radius-sm)] hover:bg-[var(--surface)] transition-colors focus:outline-none"
+                          className="flex flex-col items-center gap-1 flex-1 md:flex-initial md:w-8 py-1 rounded-[var(--radius-sm)] hover:bg-[var(--surface)] transition-colors focus:outline-none"
                         >
                           <span className="text-[9px] font-medium text-[var(--text-tertiary)] uppercase">
                             {format(date, 'EEE').charAt(0)}
@@ -270,12 +288,12 @@ export default function Habits() {
                     })}
                   </div>
 
-                  {/* Big Today Toggle */}
+                  {/* Big Today Toggle on Desktop (inline at end of row) */}
                   <button
                     onClick={(e) => handleToggleDate(habit.id, new Date(), e)}
                     title={habit.completedToday ? "Mark as incomplete" : "Complete for today"}
                     className={cn(
-                      "shrink-0 flex items-center justify-center h-8 w-8 rounded-full border transition-all duration-150 ml-1",
+                      "hidden md:flex shrink-0 items-center justify-center h-8 w-8 rounded-full border transition-all duration-150 ml-1",
                       habit.completedToday 
                         ? "border-transparent text-white check-pop shadow-xs" 
                         : "border-[var(--border-strong)] text-[var(--text-tertiary)] hover:border-[var(--accent)] hover:text-[var(--accent)] bg-[var(--surface)]"
