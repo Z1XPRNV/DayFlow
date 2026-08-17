@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { nanoid } from 'nanoid';
+import { generateUUID } from '../lib/utils';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Clock } from 'lucide-react';
 import { format, startOfWeek, addDays, subDays, isToday, parseISO, addWeeks, subWeeks } from 'date-fns';
 
@@ -481,7 +481,7 @@ export default function Planner() {
               updateTimeBlock(selectedBlock.id, data);
             } else {
               addTimeBlock({
-                id: nanoid(),
+                id: generateUUID(),
                 createdAt: new Date().toISOString(),
                 ...data
               } as TimeBlock);

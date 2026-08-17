@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { nanoid } from 'nanoid';
 import { useAppStore } from '../stores/useAppStore';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useHabitStore } from '../stores/useHabitStore';
 import { useGoalStore } from '../stores/useGoalStore';
-import { cn } from '../lib/utils';
+import { cn, generateUUID } from '../lib/utils';
 import { Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 
 const ENERGY_PATTERNS = [
@@ -101,7 +100,7 @@ export default function Onboarding() {
       for (let idx = 0; idx < selectedHabits.length; idx++) {
         const habitTitle = selectedHabits[idx];
         await habitStore.addHabit({
-          id: nanoid(10),
+          id: generateUUID(),
           name: habitTitle,
           icon: HABIT_ICONS[idx % HABIT_ICONS.length],
           color: HABIT_COLORS[idx % HABIT_COLORS.length],
@@ -115,15 +114,15 @@ export default function Onboarding() {
     // Create ONLY the goal entered by the user
     if (primaryGoal.trim()) {
       await goalStore.addGoal({
-        id: nanoid(10),
+        id: generateUUID(),
         title: primaryGoal.trim(),
         description: 'Primary objective set during onboarding',
         category: 'personal',
         targetDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         status: 'active',
         milestones: [
-          { id: nanoid(8), title: 'Define first milestone', completed: false, completedAt: null },
-          { id: nanoid(8), title: 'Establish daily execution routine', completed: false, completedAt: null },
+          { id: generateUUID(), title: 'Define first milestone', completed: false, completedAt: null },
+          { id: generateUUID(), title: 'Establish daily execution routine', completed: false, completedAt: null },
         ],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),

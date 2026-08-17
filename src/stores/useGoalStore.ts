@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { nanoid } from 'nanoid';
 import type { Goal, Milestone, GoalStatus } from '../types';
+import { generateUUID, isValidUUID } from '../lib/utils';
 import { seedGoals } from '../data/seed';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from './useAuthStore';
@@ -20,12 +20,27 @@ interface GoalState {
   resetAllData: () => Promise<void>;
 }
 
+async function getAuthUser() {
+  const user = useAuthStore.getState().user;
+  if (user) return user;
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      useAuthStore.setState({ user: data.user });
+      return data.user;
+    }
+  } catch (err) {
+    console.error('getAuthUser exception:', err);
+  }
+  return null;
+}
+
 export const useGoalStore = create<GoalState>((set, get) => ({
   goals: [],
   isLoading: false,
 
   fetchGoals: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     if (!user) {
       set({ goals: [] });
       return;
@@ -37,6 +52,14 @@ export const useGoalStore = create<GoalState>((set, get) => ({
         supabase.from('goals').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
         supabase.from('goal_milestones').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
       ]);
+
+      if (goalsRes.error) {
+        console.error('CRITICAL: Error fetching goals from Supabase:', goalsRes.error.message);
+      }
+
+      if (milestonesRes.error) {
+        console.error('CRITICAL: Error fetching milestones from Supabase:', milestonesRes.error.message);
+      }
 
       if (goalsRes.data) {
         const milestones = milestonesRes.data || [];
@@ -62,24 +85,27 @@ export const useGoalStore = create<GoalState>((set, get) => ({
         set({ goals: combinedGoals });
       }
     } catch (err) {
-      console.error('Error fetching goals from Supabase:', err);
+      console.error('Fetch goals exception:', err);
     } finally {
       set({ isLoading: false });
     }
   },
 
   addGoal: async (goal) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     const now = new Date().toISOString();
+    const goalId = isValidUUID(goal.id) ? goal.id : generateUUID();
+    const newMilestones: Milestone[] = (goal.milestones || []).map((m) => ({
+      ...m,
+      id: isValidUUID(m.id) ? m.id : generateUUID(),
+    }));
+
     const newGoal: Goal = {
       ...goal,
-      id: goal.id || nanoid(10),
+      id: goalId,
       createdAt: goal.createdAt || now,
       updatedAt: goal.updatedAt || now,
-      milestones: goal.milestones.map(m => ({
-        ...m,
-        id: m.id || nanoid(8),
-      })),
+      milestones: newMilestones,
     };
 
     set((state) => ({
@@ -88,7 +114,7 @@ export const useGoalStore = create<GoalState>((set, get) => ({
 
     if (user) {
       try {
-        await supabase.from('goals').insert({
+        const { error: goalErr } = await supabase.from('goals').insert({
           id: newGoal.id,
           user_id: user.id,
           title: newGoal.title,
@@ -100,8 +126,14 @@ export const useGoalStore = create<GoalState>((set, get) => ({
           updated_at: newGoal.updatedAt,
         });
 
+        if (goalErr) {
+          console.error('CRITICAL: Supabase goals.insert failed:', goalErr.message, goalErr.details);
+          set((state) => ({ goals: state.goals.filter((g) => g.id !== newGoal.id) }));
+          throw new Error(`Failed to save goal to database: ${goalErr.message}`);
+        }
+
         if (newGoal.milestones.length > 0) {
-          const milestoneRows = newGoal.milestones.map(m => ({
+          const milestoneRows = newGoal.milestones.map((m) => ({
             id: m.id,
             user_id: user.id,
             goal_id: newGoal.id,
@@ -109,17 +141,23 @@ export const useGoalStore = create<GoalState>((set, get) => ({
             completed: m.completed,
             completed_at: m.completedAt,
           }));
-          await supabase.from('goal_milestones').insert(milestoneRows);
+
+          const { error: mileErr } = await supabase.from('goal_milestones').insert(milestoneRows);
+          if (mileErr) {
+            console.error('CRITICAL: Supabase goal_milestones.insert failed:', mileErr.message);
+          }
         }
       } catch (err) {
         console.error('Error adding goal to Supabase:', err);
+        throw err;
       }
     }
   },
 
   updateGoal: async (id, updates) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     const now = new Date().toISOString();
+    const previousGoals = get().goals;
 
     set((state) => ({
       goals: state.goals.map((g) => {
@@ -148,21 +186,26 @@ export const useGoalStore = create<GoalState>((set, get) => ({
         if (updates.status !== undefined) dbUpdates.status = updates.status;
         if (updates.targetDate !== undefined) dbUpdates.target_date = updates.targetDate;
 
-        await supabase.from('goals').update(dbUpdates).eq('id', id);
+        const { error: goalErr } = await supabase.from('goals').update(dbUpdates).eq('id', id);
+        if (goalErr) {
+          console.error('CRITICAL: Supabase goals.update failed:', goalErr.message);
+          set({ goals: previousGoals });
+        }
 
         if (updates.milestones) {
           // Re-sync milestones
           await supabase.from('goal_milestones').delete().eq('goal_id', id);
           if (updates.milestones.length > 0) {
-            const milestoneRows = updates.milestones.map(m => ({
-              id: m.id,
+            const milestoneRows = updates.milestones.map((m) => ({
+              id: isValidUUID(m.id) ? m.id : generateUUID(),
               user_id: user.id,
               goal_id: id,
               title: m.title,
               completed: m.completed,
               completed_at: m.completedAt,
             }));
-            await supabase.from('goal_milestones').insert(milestoneRows);
+            const { error: mileErr } = await supabase.from('goal_milestones').insert(milestoneRows);
+            if (mileErr) console.error('Error updating goal milestones in Supabase:', mileErr.message);
           }
         }
       } catch (err) {
@@ -172,7 +215,8 @@ export const useGoalStore = create<GoalState>((set, get) => ({
   },
 
   deleteGoal: async (id) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const previousGoals = get().goals;
 
     set((state) => ({
       goals: state.goals.filter((g) => g.id !== id),
@@ -180,7 +224,11 @@ export const useGoalStore = create<GoalState>((set, get) => ({
 
     if (user) {
       try {
-        await supabase.from('goals').delete().eq('id', id);
+        const { error } = await supabase.from('goals').delete().eq('id', id);
+        if (error) {
+          console.error('CRITICAL: Supabase goals.delete failed:', error.message);
+          set({ goals: previousGoals });
+        }
       } catch (err) {
         console.error('Error deleting goal from Supabase:', err);
       }
@@ -188,8 +236,9 @@ export const useGoalStore = create<GoalState>((set, get) => ({
   },
 
   toggleMilestone: async (goalId, milestoneId) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     const now = new Date().toISOString();
+    const previousGoals = get().goals;
 
     let updatedMilestone: Milestone | null = null;
     let newStatus: GoalStatus = 'active';
@@ -232,7 +281,7 @@ export const useGoalStore = create<GoalState>((set, get) => ({
 
     if (user && updatedMilestone) {
       try {
-        await Promise.all([
+        const [mRes, gRes] = await Promise.all([
           supabase.from('goal_milestones').update({
             completed: (updatedMilestone as Milestone).completed,
             completed_at: (updatedMilestone as Milestone).completedAt,
@@ -242,6 +291,11 @@ export const useGoalStore = create<GoalState>((set, get) => ({
             updated_at: now,
           }).eq('id', goalId),
         ]);
+
+        if (mRes.error || gRes.error) {
+          console.error('Error updating milestone in Supabase:', mRes.error || gRes.error);
+          set({ goals: previousGoals });
+        }
       } catch (err) {
         console.error('Error updating milestone in Supabase:', err);
       }
@@ -260,13 +314,13 @@ export const useGoalStore = create<GoalState>((set, get) => ({
   },
 
   seedDemoData: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     const demo = seedGoals();
 
     set({ goals: demo });
 
     if (user) {
-      const goalRows = demo.map(g => ({
+      const goalRows = demo.map((g) => ({
         id: g.id,
         user_id: user.id,
         title: g.title,
@@ -279,8 +333,8 @@ export const useGoalStore = create<GoalState>((set, get) => ({
       }));
 
       const milestoneRows: any[] = [];
-      demo.forEach(g => {
-        g.milestones.forEach(m => {
+      demo.forEach((g) => {
+        g.milestones.forEach((m) => {
           milestoneRows.push({
             id: m.id,
             user_id: user.id,
@@ -292,9 +346,12 @@ export const useGoalStore = create<GoalState>((set, get) => ({
         });
       });
 
-      await supabase.from('goals').insert(goalRows);
+      const { error: gErr } = await supabase.from('goals').insert(goalRows);
+      if (gErr) console.error('Error seeding goals:', gErr.message);
+
       if (milestoneRows.length > 0) {
-        await supabase.from('goal_milestones').insert(milestoneRows);
+        const { error: mErr } = await supabase.from('goal_milestones').insert(milestoneRows);
+        if (mErr) console.error('Error seeding goal milestones:', mErr.message);
       }
     }
   },
@@ -305,7 +362,7 @@ export const useGoalStore = create<GoalState>((set, get) => ({
   },
 
   resetAllData: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     set({ goals: [] });
 
     if (user) {

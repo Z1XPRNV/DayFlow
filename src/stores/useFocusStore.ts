@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { nanoid } from 'nanoid';
 import type { FocusSession, ActiveTimerState } from '../types';
 import { parseISO, isSameDay, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
+import { generateUUID, isValidUUID } from '../lib/utils';
 import { seedFocusSessions } from '../data/seed';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from './useAuthStore';
@@ -28,6 +28,21 @@ interface FocusState {
   seedDemoData: () => Promise<void>;
   resetToDemo: () => Promise<void>;
   resetAllData: () => Promise<void>;
+}
+
+async function getAuthUser() {
+  const user = useAuthStore.getState().user;
+  if (user) return user;
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      useAuthStore.setState({ user: data.user });
+      return data.user;
+    }
+  } catch (err) {
+    console.error('getAuthUser exception:', err);
+  }
+  return null;
 }
 
 const defaultActiveTimer: ActiveTimerState = {
@@ -59,7 +74,7 @@ export const useFocusStore = create<FocusState>()(
       isLoading: false,
 
       fetchSessions: async () => {
-        const user = useAuthStore.getState().user;
+        const user = await getAuthUser();
         if (!user) {
           set({ sessions: [] });
           return;
@@ -77,7 +92,7 @@ export const useFocusStore = create<FocusState>()(
             set({ sessions: data.map(dbToSession) });
           }
           if (error) {
-            console.error('Error fetching focus sessions from Supabase:', error);
+            console.error('CRITICAL: Error fetching focus sessions from Supabase:', error.message);
           }
         } catch (err) {
           console.error('Fetch focus sessions exception:', err);
@@ -87,10 +102,11 @@ export const useFocusStore = create<FocusState>()(
       },
 
       addSession: async (session) => {
-        const user = useAuthStore.getState().user;
+        const user = await getAuthUser();
+        const sessionId = isValidUUID(session.id) ? session.id : generateUUID();
         const newSession: FocusSession = {
           ...session,
-          id: session.id || nanoid(10),
+          id: sessionId,
           completedAt: session.completedAt || new Date().toISOString(),
         };
 
@@ -100,19 +116,26 @@ export const useFocusStore = create<FocusState>()(
 
         if (user) {
           try {
-            await supabase.from('focus_sessions').insert({
+            const { error } = await supabase.from('focus_sessions').insert({
               id: newSession.id,
               user_id: user.id,
               duration: newSession.duration,
               actual_minutes: newSession.actualMinutes,
-              linked_task_id: newSession.linkedTaskId || null,
-              linked_goal_id: newSession.linkedGoalId || null,
+              linked_task_id: isValidUUID(newSession.linkedTaskId) ? newSession.linkedTaskId : null,
+              linked_goal_id: isValidUUID(newSession.linkedGoalId) ? newSession.linkedGoalId : null,
               task_title: newSession.taskTitle || null,
               status: newSession.status || 'completed',
               completed_at: newSession.completedAt,
             });
+
+            if (error) {
+              console.error('CRITICAL: Supabase focus_sessions.insert failed:', error.message, error.details);
+              set((state) => ({ sessions: state.sessions.filter((s) => s.id !== newSession.id) }));
+              throw new Error(`Failed to save focus session to database: ${error.message}`);
+            }
           } catch (err) {
             console.error('Error adding focus session to Supabase:', err);
+            throw err;
           }
         }
       },
@@ -202,7 +225,7 @@ export const useFocusStore = create<FocusState>()(
         const state = get();
         const plannedMins = Math.round(state.activeTimer.duration / 60);
         const newSession: FocusSession = {
-          id: nanoid(10),
+          id: generateUUID(),
           duration: plannedMins,
           actualMinutes: plannedMins,
           linkedTaskId: state.activeTimer.linkedTaskId,
@@ -242,7 +265,7 @@ export const useFocusStore = create<FocusState>()(
 
         if (recordSession && actualMinutes > 0) {
           const newSession: FocusSession = {
-            id: nanoid(10),
+            id: generateUUID(),
             duration: plannedMinutes,
             actualMinutes: actualMinutes,
             linkedTaskId: state.activeTimer.linkedTaskId,
@@ -282,23 +305,24 @@ export const useFocusStore = create<FocusState>()(
       },
 
       seedDemoData: async () => {
-        const user = useAuthStore.getState().user;
+        const user = await getAuthUser();
         const demo = seedFocusSessions();
         set({ sessions: demo });
 
         if (user) {
-          const rows = demo.map(s => ({
+          const rows = demo.map((s) => ({
             id: s.id,
             user_id: user.id,
             duration: s.duration,
             actual_minutes: s.actualMinutes,
-            linked_task_id: s.linkedTaskId,
-            linked_goal_id: s.linkedGoalId,
+            linked_task_id: isValidUUID(s.linkedTaskId) ? s.linkedTaskId : null,
+            linked_goal_id: isValidUUID(s.linkedGoalId) ? s.linkedGoalId : null,
             task_title: s.taskTitle || null,
             status: s.status || 'completed',
             completed_at: s.completedAt,
           }));
-          await supabase.from('focus_sessions').insert(rows);
+          const { error } = await supabase.from('focus_sessions').insert(rows);
+          if (error) console.error('Error seeding focus sessions:', error.message);
         }
       },
 
@@ -308,11 +332,12 @@ export const useFocusStore = create<FocusState>()(
       },
 
       resetAllData: async () => {
-        const user = useAuthStore.getState().user;
+        const user = await getAuthUser();
         set({ sessions: [] });
 
         if (user) {
-          await supabase.from('focus_sessions').delete().eq('user_id', user.id);
+          const { error } = await supabase.from('focus_sessions').delete().eq('user_id', user.id);
+          if (error) console.error('Error deleting focus sessions:', error.message);
         }
       },
     }),

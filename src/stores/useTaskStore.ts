@@ -4,6 +4,7 @@ import { isToday, parseISO } from 'date-fns';
 import { seedTasks } from '../data/seed';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from './useAuthStore';
+import { generateUUID, isValidUUID } from '../lib/utils';
 
 interface TaskState {
   tasks: Task[];
@@ -25,6 +26,21 @@ interface TaskState {
   resetAllData: () => Promise<void>;
 }
 
+async function getAuthUser() {
+  const user = useAuthStore.getState().user;
+  if (user) return user;
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      useAuthStore.setState({ user: data.user });
+      return data.user;
+    }
+  } catch (err) {
+    console.error('getAuthUser exception:', err);
+  }
+  return null;
+}
+
 function dbToTask(row: any): Task {
   return {
     id: row.id,
@@ -44,7 +60,7 @@ function dbToTask(row: any): Task {
 
 function taskToDb(task: Task, userId: string) {
   return {
-    id: task.id,
+    id: isValidUUID(task.id) ? task.id : generateUUID(),
     user_id: userId,
     title: task.title,
     description: task.description || '',
@@ -65,7 +81,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   isLoading: false,
 
   fetchTasks: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     if (!user) {
       set({ tasks: [] });
       return;
@@ -80,7 +96,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         .order('order_index', { ascending: true });
 
       if (error) {
-        console.error('Error fetching tasks from Supabase:', error);
+        console.error('CRITICAL: Error fetching tasks from Supabase:', error.message, error.details);
       } else if (data) {
         set({ tasks: data.map(dbToTask) });
       }
@@ -92,33 +108,44 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   addTask: async (task) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const taskId = isValidUUID(task.id) ? task.id : generateUUID();
     const newTask: Task = {
       ...task,
+      id: taskId,
       order: task.order ?? get().tasks.length,
       createdAt: task.createdAt || new Date().toISOString(),
       updatedAt: task.updatedAt || new Date().toISOString(),
     };
 
-    // Optimistic update
+    // Optimistic UI update
     set((state) => ({
       tasks: [...state.tasks, newTask],
     }));
 
     if (user) {
       try {
-        await supabase.from('tasks').insert(taskToDb(newTask, user.id));
+        const row = taskToDb(newTask, user.id);
+        const { error } = await supabase.from('tasks').insert(row);
+        if (error) {
+          console.error('CRITICAL: Supabase tasks.insert failed:', error.message, error.details, error.hint);
+          // Revert optimistic update on database error
+          set((state) => ({ tasks: state.tasks.filter((t) => t.id !== newTask.id) }));
+          throw new Error(`Failed to save task to database: ${error.message}`);
+        }
       } catch (err) {
         console.error('Error adding task to Supabase:', err);
+        throw err;
       }
     }
   },
 
   updateTask: async (id, updates) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     const now = new Date().toISOString();
+    const previousTasks = get().tasks;
 
-    // Optimistic update
+    // Optimistic UI update
     set((state) => ({
       tasks: state.tasks.map((t) =>
         t.id === id ? { ...t, ...updates, updatedAt: now } : t
@@ -138,7 +165,12 @@ export const useTaskStore = create<TaskState>((set, get) => ({
         if (updates.completedAt !== undefined) dbUpdates.completed_at = updates.completedAt;
         if (updates.order !== undefined) dbUpdates.order_index = updates.order;
 
-        await supabase.from('tasks').update(dbUpdates).eq('id', id);
+        const { error } = await supabase.from('tasks').update(dbUpdates).eq('id', id);
+        if (error) {
+          console.error('CRITICAL: Supabase tasks.update failed:', error.message, error.details);
+          // Revert on error
+          set({ tasks: previousTasks });
+        }
       } catch (err) {
         console.error('Error updating task in Supabase:', err);
       }
@@ -146,16 +178,21 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   deleteTask: async (id) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const previousTasks = get().tasks;
 
-    // Optimistic update
+    // Optimistic UI update
     set((state) => ({
       tasks: state.tasks.filter((t) => t.id !== id),
     }));
 
     if (user) {
       try {
-        await supabase.from('tasks').delete().eq('id', id);
+        const { error } = await supabase.from('tasks').delete().eq('id', id);
+        if (error) {
+          console.error('CRITICAL: Supabase tasks.delete failed:', error.message);
+          set({ tasks: previousTasks });
+        }
       } catch (err) {
         console.error('Error deleting task in Supabase:', err);
       }
@@ -190,10 +227,17 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     const reordered = newTasks.map((t, idx) => ({ ...t, order: idx }));
     set({ tasks: reordered });
 
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     if (user) {
-      for (const t of reordered) {
-        supabase.from('tasks').update({ order_index: t.order }).eq('id', t.id).then();
+      try {
+        for (const t of reordered) {
+          const { error } = await supabase.from('tasks').update({ order_index: t.order }).eq('id', t.id);
+          if (error) {
+            console.error('Error updating task order in Supabase:', error.message);
+          }
+        }
+      } catch (err) {
+        console.error('Reorder tasks exception:', err);
       }
     }
   },
@@ -226,14 +270,22 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     const reindexed = newTasksList.map((t, idx) => ({ ...t, order: idx }));
     set({ tasks: reindexed });
 
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     if (user) {
-      await supabase.from('tasks').update({
-        status: updatedTask.status,
-        completed_at: updatedTask.completedAt,
-        order_index: reindexed.find(t => t.id === taskId)?.order ?? 0,
-        updated_at: updatedTask.updatedAt,
-      }).eq('id', taskId);
+      try {
+        const { error } = await supabase.from('tasks').update({
+          status: updatedTask.status,
+          completed_at: updatedTask.completedAt,
+          order_index: reindexed.find((t) => t.id === taskId)?.order ?? 0,
+          updated_at: updatedTask.updatedAt,
+        }).eq('id', taskId);
+
+        if (error) {
+          console.error('CRITICAL: Supabase moveTask failed:', error.message);
+        }
+      } catch (err) {
+        console.error('Move task exception:', err);
+      }
     }
   },
 
@@ -270,12 +322,15 @@ export const useTaskStore = create<TaskState>((set, get) => ({
 
   seedDemoData: async () => {
     const demo = seedTasks();
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     set({ tasks: demo });
 
     if (user) {
-      const rows = demo.map(t => taskToDb(t, user.id));
-      await supabase.from('tasks').insert(rows);
+      const rows = demo.map((t) => taskToDb(t, user.id));
+      const { error } = await supabase.from('tasks').insert(rows);
+      if (error) {
+        console.error('Error seeding tasks to Supabase:', error.message);
+      }
     }
   },
 
@@ -285,11 +340,14 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   resetAllData: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     set({ tasks: [] });
 
     if (user) {
-      await supabase.from('tasks').delete().eq('user_id', user.id);
+      const { error } = await supabase.from('tasks').delete().eq('user_id', user.id);
+      if (error) {
+        console.error('Error clearing tasks from Supabase:', error.message);
+      }
     }
   },
 }));

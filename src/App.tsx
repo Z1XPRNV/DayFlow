@@ -72,7 +72,7 @@ export default function App() {
     initializeAuth();
   }, [initializeAuth]);
 
-  // When authenticated user changes, fetch their private data from Supabase
+  // When authenticated user changes, fetch their private data from Supabase, or clear on logout
   useEffect(() => {
     if (user) {
       useTaskStore.getState().fetchTasks();
@@ -80,6 +80,12 @@ export default function App() {
       useGoalStore.getState().fetchGoals();
       usePlannerStore.getState().fetchTimeBlocks();
       useFocusStore.getState().fetchSessions();
+    } else {
+      useTaskStore.setState({ tasks: [] });
+      useHabitStore.setState({ habits: [], completions: [] });
+      useGoalStore.setState({ goals: [] });
+      usePlannerStore.setState({ timeBlocks: [] });
+      useFocusStore.setState({ sessions: [] });
     }
   }, [user]);
 

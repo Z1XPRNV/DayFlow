@@ -25,7 +25,7 @@ import { useHabitStore } from '../stores/useHabitStore';
 import { usePlannerStore } from '../stores/usePlannerStore';
 import { useFocusStore } from '../stores/useFocusStore';
 import { useGoalStore } from '../stores/useGoalStore';
-import { calculateTodayScore, cn, formatTime, getGoalProgress } from '../lib/utils';
+import { calculateTodayScore, cn, formatTime, getGoalProgress, generateUUID } from '../lib/utils';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -94,7 +94,7 @@ export default function Dashboard() {
     if (!newTaskTitle.trim()) return;
     
     addTask({
-      id: Math.random().toString(36).substr(2, 9),
+      id: generateUUID(),
       title: newTaskTitle,
       description: '',
       status: 'today',

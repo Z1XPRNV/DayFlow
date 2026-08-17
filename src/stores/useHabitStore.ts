@@ -1,7 +1,6 @@
 import { create } from 'zustand';
-import { nanoid } from 'nanoid';
 import type { Habit, HabitCompletion, HabitWithStats } from '../types';
-import { calculateStreak, calculateCompletionPercentage, getWeeklyCompletions } from '../lib/utils';
+import { calculateStreak, calculateCompletionPercentage, getWeeklyCompletions, generateUUID, isValidUUID } from '../lib/utils';
 import { seedHabits } from '../data/seed';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from './useAuthStore';
@@ -19,6 +18,21 @@ interface HabitState {
   seedDemoData: () => Promise<void>;
   resetToDemo: () => Promise<void>;
   resetAllData: () => Promise<void>;
+}
+
+async function getAuthUser() {
+  const user = useAuthStore.getState().user;
+  if (user) return user;
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      useAuthStore.setState({ user: data.user });
+      return data.user;
+    }
+  } catch (err) {
+    console.error('getAuthUser exception:', err);
+  }
+  return null;
 }
 
 function dbToHabit(row: any): Habit {
@@ -48,7 +62,7 @@ export const useHabitStore = create<HabitState>((set, get) => ({
   isLoading: false,
 
   fetchHabits: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     if (!user) {
       set({ habits: [], completions: [] });
       return;
@@ -61,24 +75,30 @@ export const useHabitStore = create<HabitState>((set, get) => ({
         supabase.from('habit_completions').select('*').eq('user_id', user.id),
       ]);
 
-      if (habitsRes.data) {
+      if (habitsRes.error) {
+        console.error('CRITICAL: Error fetching habits from Supabase:', habitsRes.error.message);
+      } else if (habitsRes.data) {
         set({ habits: habitsRes.data.map(dbToHabit) });
       }
-      if (completionsRes.data) {
+
+      if (completionsRes.error) {
+        console.error('CRITICAL: Error fetching habit completions from Supabase:', completionsRes.error.message);
+      } else if (completionsRes.data) {
         set({ completions: completionsRes.data.map(dbToCompletion) });
       }
     } catch (err) {
-      console.error('Error fetching habits from Supabase:', err);
+      console.error('Fetch habits exception:', err);
     } finally {
       set({ isLoading: false });
     }
   },
 
   addHabit: async (habit) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const habitId = isValidUUID(habit.id) ? habit.id : generateUUID();
     const newHabit: Habit = {
       ...habit,
-      id: habit.id || nanoid(10),
+      id: habitId,
       createdAt: habit.createdAt || new Date().toISOString(),
     };
 
@@ -88,7 +108,7 @@ export const useHabitStore = create<HabitState>((set, get) => ({
 
     if (user) {
       try {
-        await supabase.from('habits').insert({
+        const { error } = await supabase.from('habits').insert({
           id: newHabit.id,
           user_id: user.id,
           name: newHabit.name,
@@ -98,14 +118,22 @@ export const useHabitStore = create<HabitState>((set, get) => ({
           target_days: newHabit.targetDays,
           created_at: newHabit.createdAt,
         });
+
+        if (error) {
+          console.error('CRITICAL: Supabase habits.insert failed:', error.message, error.details, error.hint);
+          set((state) => ({ habits: state.habits.filter((h) => h.id !== newHabit.id) }));
+          throw new Error(`Failed to save habit to database: ${error.message}`);
+        }
       } catch (err) {
         console.error('Error adding habit to Supabase:', err);
+        throw err;
       }
     }
   },
 
   updateHabit: async (id, updates) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const previousHabits = get().habits;
 
     set((state) => ({
       habits: state.habits.map((h) => (h.id === id ? { ...h, ...updates } : h)),
@@ -120,7 +148,11 @@ export const useHabitStore = create<HabitState>((set, get) => ({
         if (updates.frequency !== undefined) dbUpdates.frequency = updates.frequency;
         if (updates.targetDays !== undefined) dbUpdates.target_days = updates.targetDays;
 
-        await supabase.from('habits').update(dbUpdates).eq('id', id);
+        const { error } = await supabase.from('habits').update(dbUpdates).eq('id', id);
+        if (error) {
+          console.error('CRITICAL: Supabase habits.update failed:', error.message);
+          set({ habits: previousHabits });
+        }
       } catch (err) {
         console.error('Error updating habit in Supabase:', err);
       }
@@ -128,7 +160,9 @@ export const useHabitStore = create<HabitState>((set, get) => ({
   },
 
   deleteHabit: async (id) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const previousHabits = get().habits;
+    const previousCompletions = get().completions;
 
     set((state) => ({
       habits: state.habits.filter((h) => h.id !== id),
@@ -137,7 +171,11 @@ export const useHabitStore = create<HabitState>((set, get) => ({
 
     if (user) {
       try {
-        await supabase.from('habits').delete().eq('id', id);
+        const { error } = await supabase.from('habits').delete().eq('id', id);
+        if (error) {
+          console.error('CRITICAL: Supabase habits.delete failed:', error.message);
+          set({ habits: previousHabits, completions: previousCompletions });
+        }
       } catch (err) {
         console.error('Error deleting habit from Supabase:', err);
       }
@@ -145,49 +183,63 @@ export const useHabitStore = create<HabitState>((set, get) => ({
   },
 
   toggleCompletion: async (habitId, date) => {
-    const user = useAuthStore.getState().user;
-    const existing = get().completions.find(
+    const user = await getAuthUser();
+    const previousCompletions = get().completions;
+    const existing = previousCompletions.find(
       (c) => c.habitId === habitId && c.date === date
     );
 
     if (existing) {
+      // Optimistic delete
       set((state) => ({
         completions: state.completions.filter((c) => c.id !== existing.id),
       }));
 
       if (user) {
         try {
-          await supabase
+          const { error } = await supabase
             .from('habit_completions')
             .delete()
             .eq('habit_id', habitId)
             .eq('date', date)
             .eq('user_id', user.id);
+
+          if (error) {
+            console.error('CRITICAL: Supabase habit_completions.delete failed:', error.message);
+            set({ completions: previousCompletions });
+          }
         } catch (err) {
           console.error('Error deleting habit completion from Supabase:', err);
         }
       }
     } else {
+      const completionId = generateUUID();
       const newCompletion: HabitCompletion = {
-        id: nanoid(10),
+        id: completionId,
         habitId,
         date,
         completedAt: new Date().toISOString(),
       };
 
+      // Optimistic insert
       set((state) => ({
         completions: [...state.completions, newCompletion],
       }));
 
       if (user) {
         try {
-          await supabase.from('habit_completions').insert({
+          const { error } = await supabase.from('habit_completions').insert({
             id: newCompletion.id,
             user_id: user.id,
             habit_id: habitId,
             date,
             completed_at: newCompletion.completedAt,
           });
+
+          if (error) {
+            console.error('CRITICAL: Supabase habit_completions.insert failed:', error.message, error.details);
+            set({ completions: previousCompletions });
+          }
         } catch (err) {
           console.error('Error adding habit completion to Supabase:', err);
         }
@@ -219,13 +271,13 @@ export const useHabitStore = create<HabitState>((set, get) => ({
   },
 
   seedDemoData: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     const demo = seedHabits();
 
     set({ habits: demo.habits, completions: demo.completions });
 
     if (user) {
-      const habitRows = demo.habits.map(h => ({
+      const habitRows = demo.habits.map((h) => ({
         id: h.id,
         user_id: user.id,
         name: h.name,
@@ -236,7 +288,7 @@ export const useHabitStore = create<HabitState>((set, get) => ({
         created_at: h.createdAt,
       }));
 
-      const compRows = demo.completions.map(c => ({
+      const compRows = demo.completions.map((c) => ({
         id: c.id,
         user_id: user.id,
         habit_id: c.habitId,
@@ -244,8 +296,11 @@ export const useHabitStore = create<HabitState>((set, get) => ({
         completed_at: c.completedAt,
       }));
 
-      await supabase.from('habits').insert(habitRows);
-      await supabase.from('habit_completions').insert(compRows);
+      const { error: hErr } = await supabase.from('habits').insert(habitRows);
+      if (hErr) console.error('Error seeding habits:', hErr.message);
+
+      const { error: cErr } = await supabase.from('habit_completions').insert(compRows);
+      if (cErr) console.error('Error seeding habit completions:', cErr.message);
     }
   },
 
@@ -255,7 +310,7 @@ export const useHabitStore = create<HabitState>((set, get) => ({
   },
 
   resetAllData: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     set({ habits: [], completions: [] });
 
     if (user) {

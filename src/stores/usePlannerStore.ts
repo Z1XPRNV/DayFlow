@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { nanoid } from 'nanoid';
 import type { TimeBlock } from '../types';
 import { parseISO, format, startOfWeek, addDays } from 'date-fns';
+import { generateUUID, isValidUUID } from '../lib/utils';
 import { seedTimeBlocks } from '../data/seed';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from './useAuthStore';
@@ -18,6 +18,21 @@ interface PlannerState {
   seedDemoData: () => Promise<void>;
   resetToDemo: () => Promise<void>;
   resetAllData: () => Promise<void>;
+}
+
+async function getAuthUser() {
+  const user = useAuthStore.getState().user;
+  if (user) return user;
+  try {
+    const { data } = await supabase.auth.getUser();
+    if (data?.user) {
+      useAuthStore.setState({ user: data.user });
+      return data.user;
+    }
+  } catch (err) {
+    console.error('getAuthUser exception:', err);
+  }
+  return null;
 }
 
 function dbToBlock(row: any): TimeBlock {
@@ -37,7 +52,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   isLoading: false,
 
   fetchTimeBlocks: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     if (!user) {
       set({ timeBlocks: [] });
       return;
@@ -51,11 +66,10 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         .eq('user_id', user.id)
         .order('start_time', { ascending: true });
 
-      if (data) {
-        set({ timeBlocks: data.map(dbToBlock) });
-      }
       if (error) {
-        console.error('Error fetching planner blocks from Supabase:', error);
+        console.error('CRITICAL: Error fetching planner blocks from Supabase:', error.message);
+      } else if (data) {
+        set({ timeBlocks: data.map(dbToBlock) });
       }
     } catch (err) {
       console.error('Fetch planner blocks exception:', err);
@@ -65,10 +79,11 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   },
 
   addTimeBlock: async (block) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const blockId = isValidUUID(block.id) ? block.id : generateUUID();
     const newBlock: TimeBlock = {
       ...block,
-      id: block.id || nanoid(10),
+      id: blockId,
       createdAt: block.createdAt || new Date().toISOString(),
     };
 
@@ -78,7 +93,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
     if (user) {
       try {
-        await supabase.from('planner_blocks').insert({
+        const { error } = await supabase.from('planner_blocks').insert({
           id: newBlock.id,
           user_id: user.id,
           title: newBlock.title,
@@ -88,14 +103,22 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
           end_time: newBlock.endTime,
           created_at: newBlock.createdAt,
         });
+
+        if (error) {
+          console.error('CRITICAL: Supabase planner_blocks.insert failed:', error.message, error.details);
+          set((state) => ({ timeBlocks: state.timeBlocks.filter((t) => t.id !== newBlock.id) }));
+          throw new Error(`Failed to save time block to database: ${error.message}`);
+        }
       } catch (err) {
         console.error('Error adding planner block to Supabase:', err);
+        throw err;
       }
     }
   },
 
   updateTimeBlock: async (id, updates) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const previousBlocks = get().timeBlocks;
 
     set((state) => ({
       timeBlocks: state.timeBlocks.map((t) =>
@@ -112,7 +135,11 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         if (updates.startTime !== undefined) dbUpdates.start_time = updates.startTime;
         if (updates.endTime !== undefined) dbUpdates.end_time = updates.endTime;
 
-        await supabase.from('planner_blocks').update(dbUpdates).eq('id', id);
+        const { error } = await supabase.from('planner_blocks').update(dbUpdates).eq('id', id);
+        if (error) {
+          console.error('CRITICAL: Supabase planner_blocks.update failed:', error.message);
+          set({ timeBlocks: previousBlocks });
+        }
       } catch (err) {
         console.error('Error updating planner block in Supabase:', err);
       }
@@ -120,7 +147,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   },
 
   deleteTimeBlock: async (id) => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
+    const previousBlocks = get().timeBlocks;
 
     set((state) => ({
       timeBlocks: state.timeBlocks.filter((t) => t.id !== id),
@@ -128,7 +156,11 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
     if (user) {
       try {
-        await supabase.from('planner_blocks').delete().eq('id', id);
+        const { error } = await supabase.from('planner_blocks').delete().eq('id', id);
+        if (error) {
+          console.error('CRITICAL: Supabase planner_blocks.delete failed:', error.message);
+          set({ timeBlocks: previousBlocks });
+        }
       } catch (err) {
         console.error('Error deleting planner block from Supabase:', err);
       }
@@ -150,13 +182,13 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   },
 
   seedDemoData: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     const demo = seedTimeBlocks();
 
     set({ timeBlocks: demo });
 
     if (user) {
-      const rows = demo.map(b => ({
+      const rows = demo.map((b) => ({
         id: b.id,
         user_id: user.id,
         title: b.title,
@@ -166,7 +198,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         end_time: b.endTime,
         created_at: b.createdAt,
       }));
-      await supabase.from('planner_blocks').insert(rows);
+      const { error } = await supabase.from('planner_blocks').insert(rows);
+      if (error) console.error('Error seeding planner blocks:', error.message);
     }
   },
 
@@ -176,11 +209,12 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   },
 
   resetAllData: async () => {
-    const user = useAuthStore.getState().user;
+    const user = await getAuthUser();
     set({ timeBlocks: [] });
 
     if (user) {
-      await supabase.from('planner_blocks').delete().eq('user_id', user.id);
+      const { error } = await supabase.from('planner_blocks').delete().eq('user_id', user.id);
+      if (error) console.error('Error deleting planner blocks:', error.message);
     }
   },
 }));

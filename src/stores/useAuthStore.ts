@@ -9,16 +9,15 @@ interface AuthState {
   isLoading: boolean;
   isInitialized: boolean;
   error: string | null;
-
-  initializeAuth: () => Promise<void>;
-  fetchProfile: (userId: string) => Promise<DatabaseProfile | null>;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signUp: (email: string, password: string, displayName?: string) => Promise<{ success: boolean; error?: string }>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
-  updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
-  updateProfile: (updates: Partial<DatabaseProfile>) => Promise<{ success: boolean; error?: string }>;
+  updatePassword: (password: string) => Promise<{ success: boolean; error?: string }>;
+  updateProfile: (profile: Partial<DatabaseProfile>) => Promise<{ success: boolean; error?: string }>;
+  fetchProfile: (userId: string) => Promise<DatabaseProfile | null>;
   deleteAccount: () => Promise<{ success: boolean; error?: string }>;
+  initializeAuth: () => Promise<void>;
   clearError: () => void;
 }
 
@@ -40,7 +39,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         .eq('id', userId);
 
       if (error) {
-        console.error('Error fetching profile:', error);
+        console.error('Error fetching profile from Supabase:', error.message);
         return null;
       }
 
@@ -50,7 +49,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return profile;
       }
 
-      // If no profile exists yet, create default
+      // If no profile exists yet, create default profile
       const defaultProfile: DatabaseProfile = {
         id: userId,
         display_name: get().user?.user_metadata?.display_name || get().user?.email?.split('@')[0] || 'User',
@@ -67,7 +66,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         updated_at: new Date().toISOString(),
       };
 
-      await supabase.from('profiles').insert(defaultProfile);
+      const { error: insErr } = await supabase.from('profiles').insert(defaultProfile);
+      if (insErr) {
+        console.error('Error inserting default profile:', insErr.message);
+      }
       set({ profile: defaultProfile });
       return defaultProfile;
     } catch (err: any) {
@@ -226,7 +228,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         .eq('id', currentUser.id);
 
       if (error) {
-        console.error('Profile update failed on server:', error);
+        console.error('Profile update failed on server:', error.message);
         return { success: false, error: error.message };
       }
 
@@ -242,8 +244,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     set({ isLoading: true });
     try {
-      // Delete user profile (cascades to all user tables)
-      await supabase.from('profiles').delete().eq('id', currentUser.id);
+      // Delete user profile (cascades to all user tables via foreign key)
+      const { error } = await supabase.from('profiles').delete().eq('id', currentUser.id);
+      if (error) console.error('Error deleting profile:', error.message);
       await get().signOut();
       return { success: true };
     } catch (err: any) {

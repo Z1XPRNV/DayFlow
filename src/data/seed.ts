@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid';
+import { generateUUID } from '../lib/utils';
 import { format, subDays, addDays, startOfWeek, subHours } from 'date-fns';
 import type {
   Task,
@@ -27,7 +27,7 @@ export function seedTasks(): Task[] {
   const tasks: Task[] = [
     // Backlog
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Research competitor analysis tools',
       description: 'Find top 3 tools for market research.',
       status: 'backlog',
@@ -40,7 +40,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Plan Q4 marketing strategy',
       description: 'Draft the main points for the Q4 strategy.',
       status: 'backlog',
@@ -53,7 +53,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Buy new running shoes',
       description: 'Check out local stores for discounts.',
       status: 'backlog',
@@ -66,7 +66,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Read chapter 4 of TypeScript handbook',
       description: 'Focus on advanced types and generics.',
       status: 'backlog',
@@ -79,7 +79,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Review investment portfolio',
       description: 'Rebalance if necessary.',
       status: 'backlog',
@@ -94,7 +94,7 @@ export function seedTasks(): Task[] {
 
     // Today
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Review pull request #142',
       description: 'Check for performance regressions.',
       status: 'today',
@@ -107,7 +107,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Update project documentation',
       description: 'Add setup instructions for the new module.',
       status: 'today',
@@ -120,7 +120,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Send weekly report',
       description: 'Compile metrics for the week.',
       status: 'today',
@@ -133,7 +133,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Call mom',
       description: 'Catch up.',
       status: 'today',
@@ -148,7 +148,7 @@ export function seedTasks(): Task[] {
 
     // In Progress
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Design new landing page',
       description: 'Create wireframes and mockups in Figma.',
       status: 'in-progress',
@@ -161,7 +161,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Refactor authentication module',
       description: 'Use the new JWT library.',
       status: 'in-progress',
@@ -174,7 +174,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Organize workspace',
       description: 'Clean desk and sort cables.',
       status: 'in-progress',
@@ -189,7 +189,7 @@ export function seedTasks(): Task[] {
 
     // Done
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Fix navbar responsive bug',
       description: 'Menu wasn\'t collapsing on mobile.',
       status: 'done',
@@ -202,7 +202,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Write unit tests for payment service',
       description: 'Coverage should be above 90%.',
       status: 'done',
@@ -215,7 +215,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Grocery shopping',
       description: 'Get vegetables and chicken.',
       status: 'done',
@@ -228,7 +228,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Pay utility bills',
       description: 'Electricity and internet.',
       status: 'done',
@@ -241,7 +241,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Go for a 5k run',
       description: 'Maintain pace under 6 min/km.',
       status: 'done',
@@ -254,7 +254,7 @@ export function seedTasks(): Task[] {
       updatedAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Read article on React 19',
       description: 'Focus on the new hooks.',
       status: 'done',
@@ -274,7 +274,7 @@ export function seedTasks(): Task[] {
 export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] } {
   const habits: Habit[] = [
     {
-      id: nanoid(),
+      id: generateUUID(),
       name: 'Morning Meditation',
       icon: 'Brain',
       color: '#6366f1',
@@ -283,7 +283,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
       createdAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       name: 'Exercise',
       icon: 'Dumbbell',
       color: '#10b981',
@@ -292,7 +292,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
       createdAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       name: 'Read 30 minutes',
       icon: 'Book',
       color: '#8b5cf6',
@@ -301,7 +301,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
       createdAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       name: 'Drink 8 glasses of water',
       icon: 'Droplets',
       color: '#0ea5e9',
@@ -310,7 +310,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
       createdAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       name: 'Journal',
       icon: 'Pencil',
       color: '#ec4899',
@@ -319,7 +319,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
       createdAt: new Date().toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       name: 'Practice Spanish',
       icon: 'Smile',
       color: '#f59e0b',
@@ -341,7 +341,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
     // Morning Meditation (~80%)
     if (Math.random() < 0.8) {
       completions.push({
-        id: nanoid(),
+        id: generateUUID(),
         habitId: habits[0].id,
         date: dateStr,
         completedAt: d.toISOString(),
@@ -351,7 +351,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
     // Exercise (~70% on weekdays)
     if (isWeekday && Math.random() < 0.7) {
       completions.push({
-        id: nanoid(),
+        id: generateUUID(),
         habitId: habits[1].id,
         date: dateStr,
         completedAt: d.toISOString(),
@@ -361,7 +361,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
     // Read 30 minutes (~85%)
     if (Math.random() < 0.85) {
       completions.push({
-        id: nanoid(),
+        id: generateUUID(),
         habitId: habits[2].id,
         date: dateStr,
         completedAt: d.toISOString(),
@@ -371,7 +371,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
     // Water (~90%)
     if (Math.random() < 0.9) {
       completions.push({
-        id: nanoid(),
+        id: generateUUID(),
         habitId: habits[3].id,
         date: dateStr,
         completedAt: d.toISOString(),
@@ -381,7 +381,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
     // Journal (~60%)
     if (Math.random() < 0.6) {
       completions.push({
-        id: nanoid(),
+        id: generateUUID(),
         habitId: habits[4].id,
         date: dateStr,
         completedAt: d.toISOString(),
@@ -391,7 +391,7 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
     // Practice Spanish (~50% on weekdays)
     if (isWeekday && Math.random() < 0.5) {
       completions.push({
-        id: nanoid(),
+        id: generateUUID(),
         habitId: habits[5].id,
         date: dateStr,
         completedAt: d.toISOString(),
@@ -405,82 +405,82 @@ export function seedHabits(): { habits: Habit[]; completions: HabitCompletion[] 
 export function seedGoals(): Goal[] {
   return [
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Launch Personal Website',
       description: 'Design and deploy a new portfolio.',
       category: 'career',
       status: 'active',
       targetDate: format(addDays(now, 30), 'yyyy-MM-dd'),
       milestones: [
-        { id: nanoid(), title: 'Design mockups in Figma', completed: true, completedAt: subDays(now, 10).toISOString() },
-        { id: nanoid(), title: 'Develop frontend with React', completed: true, completedAt: subDays(now, 2).toISOString() },
-        { id: nanoid(), title: 'Set up hosting and domain', completed: false, completedAt: null },
-        { id: nanoid(), title: 'Write 3 blog posts', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Design mockups in Figma', completed: true, completedAt: subDays(now, 10).toISOString() },
+        { id: generateUUID(), title: 'Develop frontend with React', completed: true, completedAt: subDays(now, 2).toISOString() },
+        { id: generateUUID(), title: 'Set up hosting and domain', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Write 3 blog posts', completed: false, completedAt: null },
       ],
       createdAt: subDays(now, 15).toISOString(),
       updatedAt: subDays(now, 2).toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Run a Half Marathon',
       description: 'Complete the city half marathon.',
       category: 'health',
       status: 'active',
       targetDate: format(addDays(now, 60), 'yyyy-MM-dd'),
       milestones: [
-        { id: nanoid(), title: 'Buy proper running gear', completed: true, completedAt: subDays(now, 20).toISOString() },
-        { id: nanoid(), title: 'Run 5k without stopping', completed: true, completedAt: subDays(now, 5).toISOString() },
-        { id: nanoid(), title: 'Run 10k continuously', completed: false, completedAt: null },
-        { id: nanoid(), title: 'Complete a 15k practice run', completed: false, completedAt: null },
-        { id: nanoid(), title: 'Race day!', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Buy proper running gear', completed: true, completedAt: subDays(now, 20).toISOString() },
+        { id: generateUUID(), title: 'Run 5k without stopping', completed: true, completedAt: subDays(now, 5).toISOString() },
+        { id: generateUUID(), title: 'Run 10k continuously', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Complete a 15k practice run', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Race day!', completed: false, completedAt: null },
       ],
       createdAt: subDays(now, 25).toISOString(),
       updatedAt: subDays(now, 5).toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Complete TypeScript Course',
       description: 'Finish the advanced TS bootcamp.',
       category: 'learning',
       status: 'active',
       targetDate: format(addDays(now, 10), 'yyyy-MM-dd'),
       milestones: [
-        { id: nanoid(), title: 'Basic types and interfaces', completed: true, completedAt: subDays(now, 15).toISOString() },
-        { id: nanoid(), title: 'Generics and utility types', completed: true, completedAt: subDays(now, 8).toISOString() },
-        { id: nanoid(), title: 'Advanced type manipulation', completed: true, completedAt: subDays(now, 1).toISOString() },
-        { id: nanoid(), title: 'Final project', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Basic types and interfaces', completed: true, completedAt: subDays(now, 15).toISOString() },
+        { id: generateUUID(), title: 'Generics and utility types', completed: true, completedAt: subDays(now, 8).toISOString() },
+        { id: generateUUID(), title: 'Advanced type manipulation', completed: true, completedAt: subDays(now, 1).toISOString() },
+        { id: generateUUID(), title: 'Final project', completed: false, completedAt: null },
       ],
       createdAt: subDays(now, 20).toISOString(),
       updatedAt: subDays(now, 1).toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Save $10,000 Emergency Fund',
       description: 'Build a safety net for 6 months of expenses.',
       category: 'financial',
       status: 'paused',
       targetDate: format(addDays(now, 180), 'yyyy-MM-dd'),
       milestones: [
-        { id: nanoid(), title: 'Save $1,000', completed: true, completedAt: subDays(now, 90).toISOString() },
-        { id: nanoid(), title: 'Save $3,000', completed: true, completedAt: subDays(now, 30).toISOString() },
-        { id: nanoid(), title: 'Save $6,000', completed: false, completedAt: null },
-        { id: nanoid(), title: 'Reach $10,000 goal', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Save $1,000', completed: true, completedAt: subDays(now, 90).toISOString() },
+        { id: generateUUID(), title: 'Save $3,000', completed: true, completedAt: subDays(now, 30).toISOString() },
+        { id: generateUUID(), title: 'Save $6,000', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Reach $10,000 goal', completed: false, completedAt: null },
       ],
       createdAt: subDays(now, 120).toISOString(),
       updatedAt: subDays(now, 10).toISOString(),
     },
     {
-      id: nanoid(),
+      id: generateUUID(),
       title: 'Read 24 Books This Year',
       description: '2 books per month average.',
       category: 'personal',
       status: 'active',
       targetDate: format(addDays(now, 120), 'yyyy-MM-dd'),
       milestones: [
-        { id: nanoid(), title: 'Read 6 books (Q1)', completed: true, completedAt: subDays(now, 90).toISOString() },
-        { id: nanoid(), title: 'Read 12 books (Q2)', completed: true, completedAt: subDays(now, 30).toISOString() },
-        { id: nanoid(), title: 'Read 18 books (Q3)', completed: false, completedAt: null },
-        { id: nanoid(), title: 'Read 24 books (Q4)', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Read 6 books (Q1)', completed: true, completedAt: subDays(now, 90).toISOString() },
+        { id: generateUUID(), title: 'Read 12 books (Q2)', completed: true, completedAt: subDays(now, 30).toISOString() },
+        { id: generateUUID(), title: 'Read 18 books (Q3)', completed: false, completedAt: null },
+        { id: generateUUID(), title: 'Read 24 books (Q4)', completed: false, completedAt: null },
       ],
       createdAt: subDays(now, 200).toISOString(),
       updatedAt: subDays(now, 30).toISOString(),
@@ -504,7 +504,7 @@ export function seedTimeBlocks(): TimeBlock[] {
     if (isWeekday) {
       blocks.push(
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Morning Routine & Exercise',
           category: 'exercise',
           date: dateStr,
@@ -513,7 +513,7 @@ export function seedTimeBlocks(): TimeBlock[] {
           createdAt: new Date().toISOString(),
         },
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Deep Work: Project coding',
           category: 'deep-work',
           date: dateStr,
@@ -522,7 +522,7 @@ export function seedTimeBlocks(): TimeBlock[] {
           createdAt: new Date().toISOString(),
         },
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Team Standup',
           category: 'meeting',
           date: dateStr,
@@ -531,7 +531,7 @@ export function seedTimeBlocks(): TimeBlock[] {
           createdAt: new Date().toISOString(),
         },
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Lunch Break',
           category: 'break',
           date: dateStr,
@@ -540,7 +540,7 @@ export function seedTimeBlocks(): TimeBlock[] {
           createdAt: new Date().toISOString(),
         },
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Admin & Emails',
           category: 'deep-work',
           date: dateStr,
@@ -549,7 +549,7 @@ export function seedTimeBlocks(): TimeBlock[] {
           createdAt: new Date().toISOString(),
         },
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Learning / Course',
           category: 'study',
           date: dateStr,
@@ -562,7 +562,7 @@ export function seedTimeBlocks(): TimeBlock[] {
       // Weekend schedule
       blocks.push(
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Slow Morning & Reading',
           category: 'personal',
           date: dateStr,
@@ -571,7 +571,7 @@ export function seedTimeBlocks(): TimeBlock[] {
           createdAt: new Date().toISOString(),
         },
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Long Run',
           category: 'exercise',
           date: dateStr,
@@ -580,7 +580,7 @@ export function seedTimeBlocks(): TimeBlock[] {
           createdAt: new Date().toISOString(),
         },
         {
-          id: nanoid(),
+          id: generateUUID(),
           title: 'Side Project / Creative',
           category: 'deep-work',
           date: dateStr,
@@ -609,7 +609,7 @@ export function seedFocusSessions(): FocusSession[] {
     const actualMinutes = Math.random() > 0.3 ? duration : duration - Math.floor(Math.random() * 10);
     
     sessions.push({
-      id: nanoid(),
+      id: generateUUID(),
       duration,
       actualMinutes,
       linkedTaskId: null,

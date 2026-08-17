@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { nanoid } from 'nanoid';
+import { generateUUID } from '../lib/utils';
 import { Plus, Target, Trash2, Calendar, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { PageShell } from '../components/layout/PageShell';
 import { Card } from '../components/ui/Card';
@@ -400,7 +400,7 @@ export default function Goals() {
               updateGoal(selectedGoal.id, data);
             } else {
               addGoal({
-                id: nanoid(),
+                id: generateUUID(),
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
                 ...data
@@ -430,7 +430,7 @@ function GoalFormModal({ isOpen, onClose, initialData, onSave }: any) {
   const [status, setStatus] = useState<GoalStatus>(initialData?.status || 'active');
   
   const [milestones, setMilestones] = useState<Milestone[]>(
-    initialData?.milestones || [{ id: nanoid(), title: '', completed: false, completedAt: null }]
+    initialData?.milestones || [{ id: generateUUID(), title: '', completed: false, completedAt: null }]
   );
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -458,7 +458,7 @@ function GoalFormModal({ isOpen, onClose, initialData, onSave }: any) {
   };
 
   const addMilestone = () => {
-    setMilestones([...milestones, { id: nanoid(), title: '', completed: false, completedAt: null }]);
+    setMilestones([...milestones, { id: generateUUID(), title: '', completed: false, completedAt: null }]);
   };
 
   return (

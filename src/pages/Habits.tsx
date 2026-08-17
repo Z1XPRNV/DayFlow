@@ -24,7 +24,7 @@ import {
   Flame,
   CalendarDays
 } from 'lucide-react';
-import { nanoid } from 'nanoid';
+import { generateUUID } from '../lib/utils';
 import { format, subDays, isSameDay } from 'date-fns';
 
 import { PageShell } from '../components/layout/PageShell';
@@ -129,7 +129,7 @@ export default function Habits() {
       updateHabit(editingHabit.id, formData);
     } else {
       addHabit({
-        id: nanoid(),
+        id: generateUUID(),
         ...formData,
         createdAt: new Date().toISOString(),
       });

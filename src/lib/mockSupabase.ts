@@ -1,5 +1,5 @@
-import { nanoid } from 'nanoid';
 import type { User, Session, AuthChangeEvent } from '@supabase/supabase-js';
+import { generateUUID } from './utils';
 
 // Local storage keys for mock multi-user simulation
 const MOCK_USERS_KEY = 'dayflow_mock_auth_users';
@@ -47,7 +47,6 @@ function saveStoredSession(session: Session | null) {
   }
 }
 
-// Simple hash simulation for local development
 function simpleHash(str: string): string {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -98,7 +97,7 @@ export const mockSupabase = {
         return { data: { user: null, session: null }, error: { message: 'User already registered with this email' } };
       }
 
-      const userId = 'usr_' + nanoid(12);
+      const userId = generateUUID();
       const newUser: StoredMockUser = {
         id: userId,
         email: email.toLowerCase(),
@@ -123,8 +122,8 @@ export const mockSupabase = {
       };
 
       const session: Session = {
-        access_token: 'mock_token_' + nanoid(16),
-        refresh_token: 'mock_refresh_' + nanoid(16),
+        access_token: 'mock_token_' + generateUUID(),
+        refresh_token: 'mock_refresh_' + generateUUID(),
         expires_in: 3600,
         expires_at: Math.floor(Date.now() / 1000) + 3600,
         token_type: 'bearer',
@@ -136,7 +135,7 @@ export const mockSupabase = {
         id: userId,
         display_name: options?.data?.display_name || email.split('@')[0],
         avatar_url: null,
-        timezone: 'UTC',
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
         date_format: 'YYYY-MM-DD',
         time_format: '24h',
         theme: 'dark',
@@ -175,8 +174,8 @@ export const mockSupabase = {
       };
 
       const session: Session = {
-        access_token: 'mock_token_' + nanoid(16),
-        refresh_token: 'mock_refresh_' + nanoid(16),
+        access_token: 'mock_token_' + generateUUID(),
+        refresh_token: 'mock_refresh_' + generateUUID(),
         expires_in: 3600,
         expires_at: Math.floor(Date.now() / 1000) + 3600,
         token_type: 'bearer',
@@ -199,7 +198,6 @@ export const mockSupabase = {
       const users = getStoredUsers();
       const existing = users.find(u => u.email.toLowerCase() === email.toLowerCase());
       if (!existing) {
-        // Return success for privacy, matching Supabase behavior
         return { data: {}, error: null };
       }
       return { data: {}, error: null };
@@ -244,11 +242,11 @@ export const mockSupabase = {
 
     return {
       select(_columns = '*') {
-        let filters: Array<(item: any) => boolean> = [];
+        const filters: Array<(item: any) => boolean> = [];
         let orderKey: string | null = null;
         let orderAsc = true;
 
-        const queryObj = {
+        const queryObj: any = {
           eq(column: string, value: any) {
             filters.push(item => item[column] === value);
             return queryObj;
@@ -258,82 +256,122 @@ export const mockSupabase = {
             orderAsc = ascending;
             return queryObj;
           },
-          async then(resolve: (res: { data: any[]; error: any }) => void) {
-            // Enforce Row Level Security (RLS) simulation: only current user's records
-            let rows = getTableData(currentUserId, table);
-            for (const f of filters) {
-              rows = rows.filter(f);
+          then(onfulfilled?: (res: { data: any[]; error: any }) => any, onrejected?: (reason: any) => any) {
+            try {
+              let rows = getTableData(currentUserId, table);
+              for (const f of filters) {
+                rows = rows.filter(f);
+              }
+              if (orderKey) {
+                rows.sort((a, b) => {
+                  const va = a[orderKey!];
+                  const vb = b[orderKey!];
+                  if (va < vb) return orderAsc ? -1 : 1;
+                  if (va > vb) return orderAsc ? 1 : -1;
+                  return 0;
+                });
+              }
+              const res = { data: JSON.parse(JSON.stringify(rows)), error: null };
+              return Promise.resolve(typeof onfulfilled === 'function' ? onfulfilled(res) : res);
+            } catch (err) {
+              if (typeof onrejected === 'function') return Promise.resolve(onrejected(err));
+              return Promise.reject(err);
             }
-            if (orderKey) {
-              rows.sort((a, b) => {
-                const va = a[orderKey!];
-                const vb = b[orderKey!];
-                if (va < vb) return orderAsc ? -1 : 1;
-                if (va > vb) return orderAsc ? 1 : -1;
-                return 0;
-              });
-            }
-            resolve({ data: JSON.parse(JSON.stringify(rows)), error: null });
           },
         };
         return queryObj;
       },
 
-      async insert(values: any | any[]): Promise<{ data: any; error: any }> {
+      insert(values: any | any[]) {
         const rows = getTableData(currentUserId, table);
         const toInsert = Array.isArray(values) ? values : [values];
         const insertedWithIds = toInsert.map(item => ({
           ...item,
-          id: item.id || nanoid(10),
+          id: (item.id && typeof item.id === 'string' && item.id.length === 36 && item.id.includes('-')) ? item.id : generateUUID(),
           user_id: currentUserId,
           created_at: item.created_at || new Date().toISOString(),
         }));
 
         rows.push(...insertedWithIds);
         saveTableData(currentUserId, table, rows);
-        return { data: insertedWithIds, error: null };
+        const result = { data: Array.isArray(values) ? insertedWithIds : insertedWithIds[0], error: null };
+
+        return {
+          select() {
+            return {
+              then(onfulfilled?: (res: any) => any, onrejected?: (reason: any) => any) {
+                try {
+                  return Promise.resolve(typeof onfulfilled === 'function' ? onfulfilled(result) : result);
+                } catch (err) {
+                  if (typeof onrejected === 'function') return Promise.resolve(onrejected(err));
+                  return Promise.reject(err);
+                }
+              }
+            };
+          },
+          then(onfulfilled?: (res: any) => any, onrejected?: (reason: any) => any) {
+            try {
+              return Promise.resolve(typeof onfulfilled === 'function' ? onfulfilled(result) : result);
+            } catch (err) {
+              if (typeof onrejected === 'function') return Promise.resolve(onrejected(err));
+              return Promise.reject(err);
+            }
+          }
+        };
       },
 
       update(updates: any) {
-        let filters: Array<(item: any) => boolean> = [];
+        const filters: Array<(item: any) => boolean> = [];
 
-        const queryObj = {
+        const queryObj: any = {
           eq(column: string, value: any) {
             filters.push(item => item[column] === value);
             return queryObj;
           },
-          async then(resolve: (res: { data: any; error: any }) => void) {
-            let rows = getTableData(currentUserId, table);
-            let updatedCount = 0;
-            rows = rows.map(item => {
-              const matches = filters.every(f => f(item));
-              if (matches) {
-                updatedCount++;
-                return { ...item, ...updates, updated_at: new Date().toISOString() };
-              }
-              return item;
-            });
-            saveTableData(currentUserId, table, rows);
-            resolve({ data: { count: updatedCount }, error: null });
+          then(onfulfilled?: (res: { data: any; error: any }) => any, onrejected?: (reason: any) => any) {
+            try {
+              let rows = getTableData(currentUserId, table);
+              let updatedCount = 0;
+              rows = rows.map(item => {
+                const matches = filters.every(f => f(item));
+                if (matches) {
+                  updatedCount++;
+                  return { ...item, ...updates, updated_at: new Date().toISOString() };
+                }
+                return item;
+              });
+              saveTableData(currentUserId, table, rows);
+              const res = { data: { count: updatedCount }, error: null };
+              return Promise.resolve(typeof onfulfilled === 'function' ? onfulfilled(res) : res);
+            } catch (err) {
+              if (typeof onrejected === 'function') return Promise.resolve(onrejected(err));
+              return Promise.reject(err);
+            }
           },
         };
         return queryObj;
       },
 
       delete() {
-        let filters: Array<(item: any) => boolean> = [];
+        const filters: Array<(item: any) => boolean> = [];
 
-        const queryObj = {
+        const queryObj: any = {
           eq(column: string, value: any) {
             filters.push(item => item[column] === value);
             return queryObj;
           },
-          async then(resolve: (res: { data: any; error: any }) => void) {
-            let rows = getTableData(currentUserId, table);
-            const beforeCount = rows.length;
-            rows = rows.filter(item => !filters.every(f => f(item)));
-            saveTableData(currentUserId, table, rows);
-            resolve({ data: { count: beforeCount - rows.length }, error: null });
+          then(onfulfilled?: (res: { data: any; error: any }) => any, onrejected?: (reason: any) => any) {
+            try {
+              let rows = getTableData(currentUserId, table);
+              const beforeCount = rows.length;
+              rows = rows.filter(item => !filters.every(f => f(item)));
+              saveTableData(currentUserId, table, rows);
+              const res = { data: { count: beforeCount - rows.length }, error: null };
+              return Promise.resolve(typeof onfulfilled === 'function' ? onfulfilled(res) : res);
+            } catch (err) {
+              if (typeof onrejected === 'function') return Promise.resolve(onrejected(err));
+              return Promise.reject(err);
+            }
           },
         };
         return queryObj;

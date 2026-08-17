@@ -29,7 +29,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import { nanoid } from 'nanoid';
+import { generateUUID } from '../lib/utils';
 
 import { PageShell } from '../components/layout/PageShell';
 import { Button } from '../components/ui/Button';
@@ -312,7 +312,7 @@ export default function Tasks() {
       });
     } else {
       addTask({
-        id: nanoid(),
+        id: generateUUID(),
         ...formData,
         dueDate: formData.dueDate || null,
         dueTime: formData.dueTime || null,
