@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Task, TaskStatus } from '../types';
-import { isToday, parseISO } from 'date-fns';
+import { isToday, parseISO, format } from 'date-fns';
 import { seedTasks } from '../data/seed';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from './useAuthStore';
@@ -294,12 +294,20 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   getTasksForToday: () => {
-    return get().tasks.filter(
-      (t) =>
-        t.status === 'today' ||
-        t.status === 'in-progress' ||
-        (t.dueDate && isToday(parseISO(t.dueDate)))
-    );
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    return get().tasks.filter((t) => {
+      if (t.status === 'today' || t.status === 'in-progress') return true;
+      if (t.dueDate && (t.dueDate === todayStr || t.dueDate.startsWith(todayStr))) return true;
+      if (t.status === 'done' && t.completedAt && t.completedAt.startsWith(todayStr)) return true;
+      if (t.dueDate) {
+        try {
+          return isToday(parseISO(t.dueDate.includes('T') ? t.dueDate : `${t.dueDate}T00:00:00`));
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    });
   },
 
   searchTasks: (query) => {

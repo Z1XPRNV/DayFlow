@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
 import { 
   Plus, 
   Circle, 
@@ -40,7 +41,7 @@ export default function Dashboard() {
   // Data stores
   const tasks = useTaskStore(state => state.tasks);
   const getTasksForToday = useTaskStore(state => state.getTasksForToday);
-  const todayTasks = getTasksForToday();
+  const todayTasks = useMemo(() => getTasksForToday(), [tasks, getTasksForToday]);
   
   const addTask = useTaskStore(state => state.addTask);
   const toggleTaskComplete = useTaskStore(state => state.toggleComplete);
@@ -61,7 +62,7 @@ export default function Dashboard() {
   const activeGoals = goals.filter(g => g.status === 'active');
 
   // Calculations
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
   
   const completedTasksToday = todayTasks.filter(t => t.status === 'done').length;
   const totalTasksToday = todayTasks.length;
@@ -89,13 +90,18 @@ export default function Dashboard() {
     return 'Incredible day — all goals met!';
   };
 
-  const handleAddTask = (e: React.FormEvent) => {
+  const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim()) return;
+    const title = newTaskTitle.trim();
+    if (!title) return;
     
-    addTask({
+    setNewTaskTitle('');
+    setIsAddingTask(false);
+
+    const now = new Date().toISOString();
+    await addTask({
       id: generateUUID(),
-      title: newTaskTitle,
+      title,
       description: '',
       status: 'today',
       priority: 'medium',
@@ -103,11 +109,9 @@ export default function Dashboard() {
       dueDate: todayStr,
       dueTime: null,
       completedAt: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      createdAt: now,
+      updatedAt: now
     });
-    setNewTaskTitle('');
-    setIsAddingTask(false);
   };
 
   const dateStr = new Intl.DateTimeFormat('en-US', { 

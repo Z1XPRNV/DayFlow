@@ -355,12 +355,15 @@ export default function Planner() {
         {/* Scrollable Time Grid */}
         <div ref={scrollContainerRef} className="flex flex-1 overflow-y-auto custom-scrollbar relative bg-[var(--bg)]">
           {/* Time Gutter */}
-          <div className="w-14 bg-[var(--bg-subtle)] border-r border-[var(--border)] shrink-0 pt-0 z-10 select-none min-h-full">
+          <div 
+            className="w-14 bg-[var(--bg-subtle)] border-r border-[var(--border)] shrink-0 pt-0 z-10 select-none"
+            style={{ height: `${hours.length * HOUR_HEIGHT}px`, minHeight: '100%' }}
+          >
             {hours.map(hour => (
               <div 
                 key={hour} 
-                className="relative text-right pr-2.5 text-[10px] font-medium text-[var(--text-tertiary)]" 
-                style={{ height: HOUR_HEIGHT }}
+                className="relative text-right pr-2.5 text-[10px] font-medium text-[var(--text-tertiary)] shrink-0 select-none" 
+                style={{ height: `${HOUR_HEIGHT}px` }}
               >
                 <span className="absolute -top-2 right-2">
                   {hour === 12 ? '12 PM' : hour > 12 ? `${hour - 12} PM` : `${hour} AM`}
@@ -370,7 +373,10 @@ export default function Planner() {
           </div>
           
           {/* Day Columns */}
-          <div className="flex flex-1 relative bg-[var(--bg)] min-h-full">
+          <div 
+            className="flex flex-1 relative bg-[var(--bg)]"
+            style={{ height: `${hours.length * HOUR_HEIGHT}px`, minHeight: '100%' }}
+          >
             {days.map((day) => {
               const dayStr = format(day, 'yyyy-MM-dd');
               
@@ -388,16 +394,17 @@ export default function Planner() {
                 <div 
                   key={dayStr} 
                   className={cn(
-                    "flex-1 relative border-r border-[var(--border)] last:border-r-0 min-w-0 min-h-full h-full flex flex-col",
+                    "flex-1 relative border-r border-[var(--border)] last:border-r-0 min-w-0 flex flex-col",
                     isDayToday && "bg-[var(--accent-dim)]/20"
                   )}
+                  style={{ height: `${hours.length * HOUR_HEIGHT}px`, minHeight: '100%' }}
                 >
                   {/* Hour Slot Background Click Targets */}
                   {hours.map(hour => (
                     <div 
                       key={hour} 
-                      className="border-b border-[var(--border)]/40 w-full hover:bg-[var(--surface-raised)]/60 transition-colors cursor-pointer"
-                      style={{ height: HOUR_HEIGHT }}
+                      className="border-b border-[var(--border)]/40 w-full hover:bg-[var(--surface-raised)]/60 transition-colors cursor-pointer shrink-0" 
+                      style={{ height: `${HOUR_HEIGHT}px` }}
                       onClick={() => handleSlotClick(day, hour)}
                     />
                   ))}
