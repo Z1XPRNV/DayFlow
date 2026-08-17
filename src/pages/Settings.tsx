@@ -201,9 +201,8 @@ export default function Settings() {
     <PageShell
       title="Settings"
       subtitle="Manage profile, account security, visual appearance, and workspace data"
-      maxWidth="default"
     >
-      <div className="space-y-6 max-w-4xl">
+      <div className="space-y-6 w-full">
         
         {/* Personal Profile Card */}
         <Card>

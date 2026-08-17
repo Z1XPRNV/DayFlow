@@ -310,47 +310,30 @@ export default function Focus() {
                     return (
                       <div 
                         key={session.id} 
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 py-3 sm:py-3 px-2.5 sm:px-2 hover:bg-[var(--surface-raised)] rounded-[var(--radius)] transition-colors"
+                        className="flex items-center justify-between gap-2.5 py-2.5 px-2 hover:bg-[var(--surface-raised)] rounded-[var(--radius)] transition-colors"
                       >
-                        {/* Left Info: Icon + Title & Timestamp */}
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        {/* Left: Icon + Title & Date */}
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-1">
                           <div className="w-7 h-7 rounded-full bg-[var(--accent-dim)] text-[var(--accent)] flex items-center justify-center shrink-0">
                             <Clock size={12} />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between sm:justify-start gap-2">
-                              <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                                {session.taskTitle || 'Deep Work Session'}
-                              </p>
-                              {/* Status badge on mobile */}
-                              <span className={cn(
-                                "sm:hidden text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase shrink-0",
-                                session.status === 'interrupted' 
-                                  ? "bg-[var(--warning-dim)] text-[var(--warning)]" 
-                                  : "bg-[var(--success-dim)] text-[var(--success)]"
-                              )}>
-                                {session.status || 'Completed'}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between sm:justify-start gap-2 mt-0.5">
-                              <p className="text-[10px] text-[var(--text-tertiary)]">
-                                {dateLabel} · {timeLabel}
-                              </p>
-                              {/* Duration on mobile */}
-                              <span className="sm:hidden text-xs font-semibold text-[var(--text-primary)] font-mono shrink-0">
-                                {session.actualMinutes}m
-                              </span>
-                            </div>
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                              {session.taskTitle || 'Deep Work Session'}
+                            </p>
+                            <p className="text-[10px] text-[var(--text-tertiary)] truncate">
+                              {dateLabel} · {timeLabel}
+                            </p>
                           </div>
                         </div>
 
-                        {/* Right Stats (Desktop only) */}
-                        <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+                        {/* Right: Duration + Status together */}
+                        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                           <span className="text-xs font-semibold text-[var(--text-primary)] font-mono">
                             {session.actualMinutes}m
                           </span>
                           <span className={cn(
-                            "text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase shrink-0",
+                            "text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium uppercase shrink-0 whitespace-nowrap",
                             session.status === 'interrupted' 
                               ? "bg-[var(--warning-dim)] text-[var(--warning)]" 
                               : "bg-[var(--success-dim)] text-[var(--success)]"

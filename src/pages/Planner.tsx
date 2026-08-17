@@ -331,7 +331,13 @@ export default function Planner() {
           {days.map(day => {
             const isDayToday = isToday(day);
             return (
-              <div key={day.toISOString()} className="flex-1 py-2.5 px-1 text-center border-r border-[var(--border)] last:border-r-0">
+              <div 
+                key={day.toISOString()} 
+                className={cn(
+                  "flex-1 py-2.5 px-1 text-center border-r border-[var(--border)] last:border-r-0 transition-colors",
+                  isDayToday && "bg-[var(--accent-dim)]/15"
+                )}
+              >
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-0.5">
                   {format(day, 'EEE')}
                 </div>
@@ -382,7 +388,7 @@ export default function Planner() {
                 <div 
                   key={dayStr} 
                   className={cn(
-                    "flex-1 relative border-r border-[var(--border)] last:border-r-0 min-w-0",
+                    "flex-1 relative border-r border-[var(--border)] last:border-r-0 min-w-0 min-h-full h-full flex flex-col",
                     isDayToday && "bg-[var(--accent-dim)]/20"
                   )}
                 >
