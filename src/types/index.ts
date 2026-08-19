@@ -36,14 +36,22 @@ export interface Task {
 
 // ===== Habits =====
 export type HabitFrequency = 'daily' | 'weekdays' | 'weekends' | 'custom';
+export type HabitDurationPreset = '7d' | '15d' | '30d' | '3m' | '1y' | 'none' | 'custom';
 
 export interface Habit {
   id: string;
   name: string;
+  description?: string;
   icon: string;       // lucide icon name
   color: string;      // tailwind color name or hex
   frequency: HabitFrequency;
   targetDays: number[]; // 0=Sun, 1=Mon, ..., 6=Sat
+  startDate?: string; // YYYY-MM-DD
+  endDate?: string | null; // YYYY-MM-DD or null
+  durationPreset?: HabitDurationPreset;
+  preferredTime?: string | null; // "HH:mm" (e.g. "19:00")
+  durationMinutes?: number; // e.g. 45
+  addToPlanner?: boolean;
   createdAt: string;
 }
 
@@ -52,6 +60,17 @@ export interface HabitCompletion {
   habitId: string;
   date: string; // ISO date string (YYYY-MM-DD)
   completedAt: string;
+}
+
+export interface HabitScheduleOverride {
+  id: string;
+  habitId: string;
+  date: string; // YYYY-MM-DD
+  originalDate?: string;
+  startTime: string; // "HH:mm"
+  endTime: string; // "HH:mm"
+  isDeleted?: boolean;
+  createdAt: string;
 }
 
 export interface HabitWithStats extends Habit {
@@ -95,6 +114,11 @@ export interface TimeBlock {
   date: string;       // YYYY-MM-DD
   startTime: string;  // "HH:mm"
   endTime: string;    // "HH:mm"
+  isHabit?: boolean;
+  habitId?: string;
+  habitColor?: string;
+  habitIcon?: string;
+  isOverridden?: boolean;
   createdAt: string;
 }
 

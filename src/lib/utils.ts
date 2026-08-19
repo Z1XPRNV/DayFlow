@@ -248,3 +248,22 @@ export function getGoalProgress(milestones: { completed: boolean }[]): number {
   const completed = milestones.filter(m => m.completed).length;
   return Math.round((completed / milestones.length) * 100);
 }
+
+// ===== Time Calculation Helpers =====
+export function timeToMinutes(timeStr: string): number {
+  if (!timeStr) return 0;
+  const [h, m] = timeStr.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+export function minutesToTime(totalMins: number): string {
+  const normalized = Math.max(0, totalMins) % (24 * 60);
+  const h = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+}
+
+export function addMinutesToTime(timeStr: string, minutes: number): string {
+  const total = timeToMinutes(timeStr) + minutes;
+  return minutesToTime(total);
+}

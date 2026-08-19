@@ -22,10 +22,12 @@ import {
   Droplets, 
   Apple, 
   Flame,
-  CalendarDays
+  CalendarDays,
+  Clock,
+  Calendar
 } from 'lucide-react';
-import { generateUUID } from '../lib/utils';
-import { format, subDays, isSameDay } from 'date-fns';
+import { generateUUID, formatTime } from '../lib/utils';
+import { format, subDays, isSameDay, addDays, addMonths, addYears, parseISO } from 'date-fns';
 
 import { PageShell } from '../components/layout/PageShell';
 import { Card } from '../components/ui/Card';
@@ -33,10 +35,18 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { Toggle } from '../components/ui/Toggle';
 
 import { useHabitStore } from '../stores/useHabitStore';
-import { HABIT_FREQUENCIES, HABIT_ICONS, HABIT_COLORS, DAYS_SHORT } from '../lib/constants';
-import type { HabitFrequency, HabitWithStats } from '../types';
+import { 
+  HABIT_FREQUENCIES, 
+  HABIT_ICONS, 
+  HABIT_COLORS, 
+  DAYS_SHORT, 
+  HABIT_DURATION_PRESETS, 
+  HABIT_SCHEDULE_DURATIONS 
+} from '../lib/constants';
+import type { HabitFrequency, HabitWithStats, HabitDurationPreset } from '../types';
 import { cn } from '../lib/utils';
 
 const IconMap: Record<string, React.ElementType> = {
@@ -63,10 +73,17 @@ export default function Habits() {
 
   const [formData, setFormData] = useState({
     name: '',
+    description: '',
     icon: 'Target',
     color: HABIT_COLORS[0],
     frequency: 'daily' as HabitFrequency,
     targetDays: [0, 1, 2, 3, 4, 5, 6],
+    startDate: format(new Date(), 'yyyy-MM-dd'),
+    durationPreset: 'none' as HabitDurationPreset,
+    endDate: '' as string,
+    preferredTime: '19:00',
+    durationMinutes: 45,
+    addToPlanner: true,
   });
 
   const weekDates = useMemo(() => {
@@ -80,13 +97,21 @@ export default function Habits() {
   };
 
   const openAddModal = () => {
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
     setEditingHabit(null);
     setFormData({
       name: '',
+      description: '',
       icon: 'Target',
       color: HABIT_COLORS[0],
       frequency: 'daily',
       targetDays: [0, 1, 2, 3, 4, 5, 6],
+      startDate: todayStr,
+      durationPreset: '30d',
+      endDate: format(addDays(new Date(), 29), 'yyyy-MM-dd'),
+      preferredTime: '19:00',
+      durationMinutes: 45,
+      addToPlanner: true,
     });
     setIsModalOpen(true);
   };
@@ -95,10 +120,17 @@ export default function Habits() {
     setEditingHabit(habit);
     setFormData({
       name: habit.name,
+      description: habit.description || '',
       icon: habit.icon,
       color: habit.color,
       frequency: habit.frequency,
-      targetDays: habit.targetDays,
+      targetDays: habit.targetDays || [0, 1, 2, 3, 4, 5, 6],
+      startDate: habit.startDate || (habit.createdAt ? habit.createdAt.split('T')[0] : format(new Date(), 'yyyy-MM-dd')),
+      durationPreset: habit.durationPreset || (habit.endDate ? 'custom' : 'none'),
+      endDate: habit.endDate || '',
+      preferredTime: habit.preferredTime || '19:00',
+      durationMinutes: habit.durationMinutes || 45,
+      addToPlanner: habit.addToPlanner ?? (!!habit.preferredTime),
     });
     setDetailHabit(null);
     setIsModalOpen(true);
@@ -122,15 +154,57 @@ export default function Habits() {
     setFormData({ ...formData, targetDays: newDays, frequency: 'custom' });
   };
 
+  const handleDurationPresetChange = (preset: HabitDurationPreset) => {
+    const start = formData.startDate ? parseISO(formData.startDate) : new Date();
+    let end: string | null = null;
+    if (preset === '7d') end = format(addDays(start, 6), 'yyyy-MM-dd');
+    else if (preset === '15d') end = format(addDays(start, 14), 'yyyy-MM-dd');
+    else if (preset === '30d') end = format(addDays(start, 29), 'yyyy-MM-dd');
+    else if (preset === '3m') end = format(addMonths(start, 3), 'yyyy-MM-dd');
+    else if (preset === '1y') end = format(addYears(start, 1), 'yyyy-MM-dd');
+    else if (preset === 'none') end = null;
+    else if (preset === 'custom') end = formData.endDate || format(addDays(start, 30), 'yyyy-MM-dd');
+
+    setFormData({ ...formData, durationPreset: preset, endDate: end || '' });
+  };
+
+  const handleStartDateChange = (newStartDate: string) => {
+    if (!newStartDate) return;
+    const start = parseISO(newStartDate);
+    let end = formData.endDate;
+    if (formData.durationPreset === '7d') end = format(addDays(start, 6), 'yyyy-MM-dd');
+    else if (formData.durationPreset === '15d') end = format(addDays(start, 14), 'yyyy-MM-dd');
+    else if (formData.durationPreset === '30d') end = format(addDays(start, 29), 'yyyy-MM-dd');
+    else if (formData.durationPreset === '3m') end = format(addMonths(start, 3), 'yyyy-MM-dd');
+    else if (formData.durationPreset === '1y') end = format(addYears(start, 1), 'yyyy-MM-dd');
+
+    setFormData({ ...formData, startDate: newStartDate, endDate: end });
+  };
+
   const handleSaveHabit = () => {
     if (!formData.name.trim()) return;
 
+    const payload = {
+      name: formData.name.trim(),
+      description: formData.description.trim() || undefined,
+      icon: formData.icon,
+      color: formData.color,
+      frequency: formData.frequency,
+      targetDays: formData.targetDays,
+      startDate: formData.startDate || format(new Date(), 'yyyy-MM-dd'),
+      endDate: formData.durationPreset === 'none' ? null : (formData.endDate || null),
+      durationPreset: formData.durationPreset,
+      preferredTime: formData.preferredTime || null,
+      durationMinutes: formData.durationMinutes || 45,
+      addToPlanner: formData.addToPlanner,
+    };
+
     if (editingHabit) {
-      updateHabit(editingHabit.id, formData);
+      updateHabit(editingHabit.id, payload);
     } else {
       addHabit({
         id: generateUUID(),
-        ...formData,
+        ...payload,
         createdAt: new Date().toISOString(),
       });
     }
@@ -229,12 +303,30 @@ export default function Habits() {
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5">
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
                         <span className="text-xs text-[var(--text-tertiary)]">
                           {habit.currentStreak > 0 ? `${habit.currentStreak} day streak` : "Start today"}
                         </span>
                         <span className="text-[10px] text-[var(--text-tertiary)]">·</span>
                         <span className="text-[11px] text-[var(--text-tertiary)] capitalize">{habit.frequency}</span>
+                        
+                        {habit.addToPlanner && habit.preferredTime && (
+                          <>
+                            <span className="text-[10px] text-[var(--text-tertiary)]">·</span>
+                            <span className="text-[11px] text-[var(--accent)] font-medium flex items-center gap-1">
+                              <Clock size={11} /> {formatTime(habit.preferredTime)} ({habit.durationMinutes || 45}m)
+                            </span>
+                          </>
+                        )}
+
+                        {habit.endDate && (
+                          <>
+                            <span className="text-[10px] text-[var(--text-tertiary)]">·</span>
+                            <span className="text-[10px] text-[var(--text-tertiary)]">
+                              Until {format(parseISO(habit.endDate), 'MMM d')}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -330,7 +422,14 @@ export default function Habits() {
                   </div>
                   <div>
                     <h2 className="text-lg font-semibold text-[var(--text-primary)]">{detailHabit.name}</h2>
-                    <p className="text-xs text-[var(--text-secondary)] capitalize">{detailHabit.frequency} Habit</p>
+                    {detailHabit.description && (
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">{detailHabit.description}</p>
+                    )}
+                    <p className="text-xs text-[var(--text-tertiary)] capitalize mt-0.5">
+                      {detailHabit.frequency} routine
+                      {detailHabit.preferredTime && ` · ${formatTime(detailHabit.preferredTime)} (${detailHabit.durationMinutes || 45}m)`}
+                      {detailHabit.addToPlanner && ' · In Planner'}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -359,6 +458,29 @@ export default function Habits() {
                     {completions.filter(c => c.habitId === detailHabit.id).length}
                   </span>
                   <span className="text-[10px] uppercase tracking-wider text-[var(--text-tertiary)] mt-1">Total Logs</span>
+                </div>
+              </div>
+
+              {/* Active Period & Planner Summary */}
+              <div className="bg-[var(--surface)] p-4 rounded-[var(--radius-lg)] border border-[var(--border)] space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-tertiary)]">Schedule Timeline:</span>
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {detailHabit.startDate ? format(parseISO(detailHabit.startDate), 'MMM d, yyyy') : 'Indefinite'}
+                    {detailHabit.endDate ? ` → ${format(parseISO(detailHabit.endDate), 'MMM d, yyyy')}` : ' (Ongoing)'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-tertiary)]">Preferred Time:</span>
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {detailHabit.preferredTime ? `${formatTime(detailHabit.preferredTime)} (${detailHabit.durationMinutes || 45} mins)` : 'Unscheduled'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-tertiary)]">Planner Integration:</span>
+                  <span className={cn("font-medium", detailHabit.addToPlanner ? "text-[var(--success)]" : "text-[var(--text-tertiary)]")}>
+                    {detailHabit.addToPlanner ? 'Active (Auto-scheduled)' : 'Disabled'}
+                  </span>
                 </div>
               </div>
 
@@ -395,19 +517,81 @@ export default function Habits() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingHabit ? "Edit Habit" : "New Habit"}
-        size="md"
+        size="lg"
       >
-        <div className="space-y-5 pt-1">
-          <Input
-            label="Habit Name"
-            placeholder="e.g. Morning Meditation, Read 20 pages..."
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            autoFocus
-          />
+        <div className="space-y-6 pt-1 max-h-[75vh] overflow-y-auto pr-1 custom-scrollbar">
+          {/* Section 1: Basic Information */}
+          <div className="space-y-4">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+              Habit Information
+            </h3>
+            
+            <Input
+              label="Habit Name"
+              placeholder="e.g. Exercise, Morning Meditation, Read 20 pages..."
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              autoFocus
+            />
 
-          <div>
-            <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Frequency</label>
+            <Input
+              label="Description (Optional)"
+              placeholder="e.g. 45 mins workout at gym or home stretch"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Icon</label>
+                <div className="grid grid-cols-5 gap-1.5 max-h-32 overflow-y-auto p-1 bg-[var(--surface)] rounded-[var(--radius)] border border-[var(--border)] custom-scrollbar">
+                  {HABIT_ICONS.map(iconName => {
+                    const IconComponent = getIcon(iconName);
+                    return (
+                      <button
+                        key={iconName}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, icon: iconName })}
+                        className={cn(
+                          "p-1.5 rounded-[var(--radius-sm)] flex items-center justify-center transition-colors",
+                          formData.icon === iconName 
+                            ? "bg-[var(--accent-dim)] text-[var(--accent)] ring-1 ring-[var(--accent)]" 
+                            : "text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
+                        )}
+                      >
+                        <IconComponent className="w-4 h-4" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Color</label>
+                <div className="flex flex-wrap gap-2 p-2 bg-[var(--surface)] rounded-[var(--radius)] border border-[var(--border)] items-center">
+                  {HABIT_COLORS.map(color => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, color })}
+                      className={cn(
+                        "w-5 h-5 rounded-full transition-all",
+                        formData.color === color ? "ring-2 ring-offset-2 ring-[var(--accent)] ring-offset-[var(--bg)] scale-110" : "hover:scale-105 opacity-80 hover:opacity-100"
+                      )}
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Frequency & Repeat Days */}
+          <div className="space-y-3 pt-3 border-t border-[var(--border)]">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+              Repeat Schedule
+            </h3>
+
             <div className="flex flex-wrap gap-2">
               {HABIT_FREQUENCIES.map(freq => (
                 <button
@@ -425,73 +609,157 @@ export default function Habits() {
                 </button>
               ))}
             </div>
+
+            {formData.frequency === 'custom' && (
+              <div className="pt-2">
+                <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Choose Target Days</label>
+                <div className="flex gap-2">
+                  {DAYS_SHORT.map((day, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => toggleTargetDay(i)}
+                      className={cn(
+                        "w-8 h-8 rounded-full text-xs font-medium transition-colors flex items-center justify-center border",
+                        formData.targetDays.includes(i)
+                          ? "bg-[var(--accent)] border-[var(--accent)] text-white"
+                          : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
+                      )}
+                    >
+                      {day.charAt(0)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {formData.frequency === 'custom' && (
+          {/* Section 3: Active Period / Duration Presets */}
+          <div className="space-y-3 pt-3 border-t border-[var(--border)]">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+              Active Period & Duration
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Start Date</label>
+                <input
+                  type="date"
+                  value={formData.startDate}
+                  onChange={(e) => handleStartDateChange(e.target.value)}
+                  className="w-full bg-[var(--surface)] border border-[var(--border-strong)] rounded-[var(--radius)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                />
+              </div>
+
+              {formData.durationPreset === 'custom' && (
+                <div>
+                  <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">End Date</label>
+                  <input
+                    type="date"
+                    value={formData.endDate}
+                    onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                    className="w-full bg-[var(--surface)] border border-[var(--border-strong)] rounded-[var(--radius)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                  />
+                </div>
+              )}
+            </div>
+
             <div>
-              <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Target Days</label>
-              <div className="flex gap-2">
-                {DAYS_SHORT.map((day, i) => (
+              <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Duration Preset</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {HABIT_DURATION_PRESETS.map((preset) => (
                   <button
-                    key={i}
+                    key={preset.value}
                     type="button"
-                    onClick={() => toggleTargetDay(i)}
+                    onClick={() => handleDurationPresetChange(preset.value)}
                     className={cn(
-                      "w-8 h-8 rounded-full text-xs font-medium transition-colors flex items-center justify-center",
-                      formData.targetDays.includes(i)
-                        ? "bg-[var(--accent)] text-white"
-                        : "bg-[var(--surface)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
+                      "px-2.5 py-1.5 text-xs rounded-[var(--radius)] transition-colors border text-center truncate",
+                      formData.durationPreset === preset.value
+                        ? "bg-[var(--accent-dim)] text-[var(--accent)] border-[var(--accent)] font-medium"
+                        : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                     )}
                   >
-                    {day.charAt(0)}
+                    {preset.label}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          <div>
-            <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Color</label>
-            <div className="flex flex-wrap gap-2.5">
-              {HABIT_COLORS.map(color => (
-                <button
-                  key={color}
-                  type="button"
-                  onClick={() => setFormData({ ...formData, color })}
-                  className={cn(
-                    "w-6 h-6 rounded-full transition-all",
-                    formData.color === color ? "ring-2 ring-offset-2 ring-[var(--accent)] ring-offset-[var(--bg)] scale-110" : "hover:scale-105 opacity-80 hover:opacity-100"
-                  )}
-                  style={{ backgroundColor: color }}
-                />
-              ))}
+              <p className="text-[11px] text-[var(--text-tertiary)] mt-1.5">
+                {formData.durationPreset === 'none' 
+                  ? 'Habit continues indefinitely.'
+                  : formData.endDate 
+                    ? `Active from ${formData.startDate} to ${formData.endDate}`
+                    : 'Select a duration preset or custom end date.'}
+              </p>
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">Icon</label>
-            <div className="grid grid-cols-6 sm:grid-cols-8 gap-2 max-h-40 overflow-y-auto p-1 custom-scrollbar">
-              {HABIT_ICONS.map(iconName => {
-                const IconComponent = getIcon(iconName);
-                return (
-                  <button
-                    key={iconName}
-                    type="button"
-                    onClick={() => setFormData({ ...formData, icon: iconName })}
-                    className={cn(
-                      "p-2 rounded-[var(--radius)] flex items-center justify-center transition-colors",
-                      formData.icon === iconName 
-                        ? "bg-[var(--accent-dim)] text-[var(--accent)] ring-1 ring-[var(--accent)]" 
-                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
-                    )}
-                  >
-                    <IconComponent className="w-4.5 h-4.5" />
-                  </button>
-                );
-              })}
+          {/* Section 4: Time Scheduling & Planner Integration */}
+          <div className="space-y-4 pt-3 border-t border-[var(--border)]">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                  Planner Integration
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Automatically show scheduled habit blocks on your weekly Planner timeline.
+                </p>
+              </div>
+              <Toggle
+                checked={formData.addToPlanner}
+                onChange={(checked) => setFormData({ ...formData, addToPlanner: checked })}
+              />
             </div>
+
+            {formData.addToPlanner && (
+              <div className="p-3.5 bg-[var(--surface)] rounded-[var(--radius-lg)] border border-[var(--border)] space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 flex items-center gap-1">
+                      <Clock size={13} className="text-[var(--accent)]" /> Start Time
+                    </label>
+                    <input
+                      type="time"
+                      value={formData.preferredTime}
+                      onChange={(e) => setFormData({ ...formData, preferredTime: e.target.value })}
+                      className="w-full bg-[var(--bg)] border border-[var(--border-strong)] rounded-[var(--radius)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-focus)] transition-colors"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">
+                      Duration
+                    </label>
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+                      {HABIT_SCHEDULE_DURATIONS.map((dur) => (
+                        <button
+                          key={dur.value}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, durationMinutes: dur.value })}
+                          className={cn(
+                            "py-1 text-[11px] rounded-[var(--radius-sm)] border text-center transition-colors",
+                            formData.durationMinutes === dur.value
+                              ? "bg-[var(--accent-dim)] text-[var(--accent)] border-[var(--accent)] font-medium"
+                              : "bg-[var(--bg)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          )}
+                        >
+                          {dur.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 text-[11px] text-[var(--text-tertiary)] bg-[var(--bg)] p-2.5 rounded-[var(--radius)] border border-[var(--border)]">
+                  <Calendar size={13} className="text-[var(--accent)] shrink-0" />
+                  <span>
+                    Scheduled at <strong>{formatTime(formData.preferredTime || '19:00')}</strong> for <strong>{formData.durationMinutes} minutes</strong> on active repeat days.
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
+          {/* Modal Actions */}
           <div className="flex items-center justify-between pt-4 mt-2 border-t border-[var(--border)]">
             {editingHabit ? (
               <Button variant="danger" onClick={() => setIsDeleteDialogOpen(true)} size="sm">

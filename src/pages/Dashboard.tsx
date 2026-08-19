@@ -1,20 +1,20 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { 
   Plus, 
-  Circle, 
   Calendar,
   Activity,
   Timer,
   CheckSquare,
   Check,
   Flame,
-  ArrowRight,
   Target,
   Play,
-  Pause
+  Pause,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { PageShell } from '../components/layout/PageShell';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/Card';
@@ -42,7 +42,6 @@ export default function Dashboard() {
   const tasks = useTaskStore(state => state.tasks);
   const getTasksForToday = useTaskStore(state => state.getTasksForToday);
   const todayTasks = useMemo(() => {
-    // Explicitly reference tasks to trigger recalculation on task mutations
     if (tasks.length < 0) return [];
     return getTasksForToday();
   }, [tasks, getTasksForToday]);
@@ -63,7 +62,34 @@ export default function Dashboard() {
   const todaySessions = getSessionsForDate(new Date());
   
   const goals = useGoalStore(state => state.goals);
+  const toggleMilestone = useGoalStore(state => state.toggleMilestone);
   const activeGoals = goals.filter(g => g.status === 'active');
+
+  const [currentGoalIndex, setCurrentGoalIndex] = useState(0);
+
+  // Auto-rotate goals every 10 seconds if more than 1 active goal exists
+  useEffect(() => {
+    if (activeGoals.length <= 1) return;
+    const interval = setInterval(() => {
+      setCurrentGoalIndex(prev => (prev + 1) % activeGoals.length);
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [activeGoals.length, currentGoalIndex]);
+
+  const safeGoalIndex = activeGoals.length > 0 ? (currentGoalIndex % activeGoals.length) : 0;
+  const currentGoal = activeGoals[safeGoalIndex];
+
+  const handlePrevGoal = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (activeGoals.length <= 1) return;
+    setCurrentGoalIndex(prev => (prev - 1 + activeGoals.length) % activeGoals.length);
+  };
+
+  const handleNextGoal = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (activeGoals.length <= 1) return;
+    setCurrentGoalIndex(prev => (prev + 1) % activeGoals.length);
+  };
 
   // Calculations
   const todayStr = format(new Date(), 'yyyy-MM-dd');
@@ -118,92 +144,78 @@ export default function Dashboard() {
     });
   };
 
-  const dateStr = new Intl.DateTimeFormat('en-US', { 
-    weekday: 'long', 
-    month: 'long', 
-    day: 'numeric' 
-  }).format(new Date());
-
   return (
     <PageShell>
-      <div className="flex flex-col slide-up max-w-6xl mx-auto w-full pb-16">
+      <div className="space-y-6">
         
-        {/* Greeting Header */}
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between mb-6 gap-2">
+        {/* Top Greeting & Metric Strip */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-              Good morning{displayName ? `, ${displayName}` : ''}
+            <h1 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+              Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {displayName || 'Friend'}
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-              {dateStr} · {getScoreHeadline(todayScore)}
+            <p className="text-xs text-[var(--text-tertiary)] mt-1">
+              {format(new Date(), 'EEEE, MMMM d, yyyy')} · <span className="text-[var(--text-secondary)]">{getScoreHeadline(todayScore)}</span>
             </p>
           </div>
-          
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[var(--text-tertiary)]">Today's Score:</span>
-            <div className="flex items-center gap-1.5 px-3 py-1 bg-[var(--surface-raised)] border border-[var(--border)] rounded-full">
-              <span className="text-sm font-semibold text-[var(--accent)] font-mono">{todayScore}</span>
-              <span className="text-[10px] text-[var(--text-tertiary)]">/100</span>
+
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 rounded-[var(--radius)]">
+              <Flame size={14} className="text-amber-400" />
+              <span className="text-xs text-[var(--text-secondary)]">Score:</span>
+              <span className="text-sm font-semibold text-[var(--text-primary)]">{todayScore}</span>
             </div>
           </div>
         </div>
 
-        {/* Overview metrics strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden mb-8">
+        {/* Overview Metric Row */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[var(--border)] rounded-[var(--radius-lg)] overflow-hidden">
           <div className="bg-[var(--surface)] p-3.5 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-[var(--accent-dim)] text-[var(--accent)] flex items-center justify-center shrink-0">
-              <CheckSquare size={15} />
+            <div className="h-8 w-8 rounded-full bg-[var(--accent-dim)] text-[var(--accent)] flex items-center justify-center shrink-0">
+              <CheckSquare size={16} />
             </div>
             <div>
-              <p className="text-lg font-semibold text-[var(--text-primary)] font-mono leading-none">
-                {completedTasksToday}/{totalTasksToday}
-              </p>
-              <p className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider font-semibold mt-1">Tasks Done</p>
+              <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">{completedTasksToday}/{totalTasksToday}</p>
+              <p className="text-[11px] text-[var(--text-tertiary)]">Tasks Done</p>
             </div>
           </div>
 
           <div className="bg-[var(--surface)] p-3.5 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-              <Activity size={15} />
+            <div className="h-8 w-8 rounded-full bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+              <Activity size={16} />
             </div>
             <div>
-              <p className="text-lg font-semibold text-[var(--text-primary)] font-mono leading-none">
-                {habitCompletionsToday}/{totalHabitsToday}
-              </p>
-              <p className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider font-semibold mt-1">Habits Done</p>
+              <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">{habitCompletionsToday}/{totalHabitsToday}</p>
+              <p className="text-[11px] text-[var(--text-tertiary)]">Habits Done</p>
             </div>
           </div>
 
           <div className="bg-[var(--surface)] p-3.5 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center shrink-0">
-              <Timer size={15} />
+            <div className="h-8 w-8 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+              <Timer size={16} />
             </div>
             <div>
-              <p className="text-lg font-semibold text-[var(--text-primary)] font-mono leading-none">
-                {focusMinutesToday}m
-              </p>
-              <p className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider font-semibold mt-1">Focus Time</p>
+              <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">{focusMinutesToday}m</p>
+              <p className="text-[11px] text-[var(--text-tertiary)]">Focus Time</p>
             </div>
           </div>
 
           <div className="bg-[var(--surface)] p-3.5 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
-              <Calendar size={15} />
+            <div className="h-8 w-8 rounded-full bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+              <Calendar size={16} />
             </div>
             <div>
-              <p className="text-lg font-semibold text-[var(--text-primary)] font-mono leading-none">
-                {blocks.length}
-              </p>
-              <p className="text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider font-semibold mt-1">Time Blocks</p>
+              <p className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">{totalScheduledBlocks}</p>
+              <p className="text-[11px] text-[var(--text-tertiary)]">Time Blocks</p>
             </div>
           </div>
         </div>
 
-        {/* Main 2-Column Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Main Content Grid: 2 Columns */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          {/* Left Column (Tasks & Schedule) */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
+          {/* Left Column (2 Cols): Tasks & Schedule */}
+          <div className="lg:col-span-2 space-y-6">
             
             {/* Today's Tasks Card */}
             <Card>
@@ -211,121 +223,158 @@ export default function Dashboard() {
                 <CardTitle className="flex items-center gap-2">
                   <CheckSquare size={15} className="text-[var(--accent)]" />
                   Today's Tasks
+                  <span className="text-xs text-[var(--text-tertiary)] font-normal ml-1">
+                    ({completedTasksToday}/{totalTasksToday})
+                  </span>
                 </CardTitle>
-                <button
-                  onClick={() => setIsAddingTask(!isAddingTask)}
-                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
-                >
-                  <Plus size={14} /> Add Task
-                </button>
+                <div className="flex items-center gap-2">
+                  {!isAddingTask && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setIsAddingTask(true)}
+                      icon={<Plus size={14} />}
+                    >
+                      Add
+                    </Button>
+                  )}
+                  <button
+                    onClick={() => navigate('/tasks')}
+                    className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    View all
+                  </button>
+                </div>
               </CardHeader>
+              
               <CardContent>
                 {isAddingTask && (
-                  <form onSubmit={handleAddTask} className="mb-3">
+                  <form onSubmit={handleAddTask} className="flex gap-2 mb-3">
                     <input
                       type="text"
-                      autoFocus
-                      placeholder="What do you want to accomplish today?"
+                      placeholder="What needs to be done today?"
                       value={newTaskTitle}
                       onChange={(e) => setNewTaskTitle(e.target.value)}
-                      onBlur={() => { if(!newTaskTitle) setIsAddingTask(false); }}
-                      className="w-full bg-[var(--surface-raised)] border border-[var(--border-focus)] rounded-[var(--radius)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)]"
+                      className="flex-1 bg-[var(--surface-raised)] border border-[var(--border-strong)] rounded-[var(--radius)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-focus)]"
+                      autoFocus
                     />
+                    <Button size="sm" type="submit" disabled={!newTaskTitle.trim()}>
+                      Add
+                    </Button>
+                    <Button variant="secondary" size="sm" type="button" onClick={() => setIsAddingTask(false)}>
+                      Cancel
+                    </Button>
                   </form>
                 )}
 
                 {todayTasks.length === 0 && !isAddingTask ? (
-                  <div className="py-8 text-center flex flex-col items-center justify-center">
-                    <p className="text-xs text-[var(--text-secondary)] mb-3">No tasks scheduled for today.</p>
-                    <Button 
-                      size="sm" 
-                      variant="secondary"
-                      onClick={() => setIsAddingTask(true)} 
-                      icon={<Plus size={13} />}
+                  <div className="text-center py-6">
+                    <p className="text-xs text-[var(--text-tertiary)]">No tasks scheduled for today.</p>
+                    <button
+                      onClick={() => setIsAddingTask(true)}
+                      className="text-xs text-[var(--accent)] hover:underline mt-1 inline-block"
                     >
-                      Add Task
-                    </Button>
+                      + Add a task
+                    </button>
                   </div>
                 ) : (
-                  <div className="divide-y divide-[var(--border)]">
-                    {todayTasks.map((task) => (
+                  <div className="space-y-1 divide-y divide-[var(--border)]">
+                    {todayTasks.slice(0, 5).map((task) => (
                       <div 
-                        key={task.id} 
-                        className="flex items-center gap-3 py-2.5 px-2 hover:bg-[var(--surface-raised)] rounded-[var(--radius-sm)] transition-colors group cursor-pointer"
+                        key={task.id}
                         onClick={() => toggleTaskComplete(task.id)}
+                        className="flex items-center justify-between py-2 group cursor-pointer hover:bg-[var(--surface-raised)] px-2 rounded-[var(--radius-sm)] transition-colors -mx-2"
                       >
-                        <button 
-                          type="button"
-                          className="text-[var(--text-tertiary)] transition-colors shrink-0 flex items-center justify-center w-5 h-5"
-                        >
-                          {task.status === 'done' ? (
-                            <div className="w-4.5 h-4.5 rounded bg-[var(--accent)] text-white flex items-center justify-center check-pop">
-                              <Check size={13} className="stroke-[3]" />
-                            </div>
-                          ) : (
-                            <Circle size={15} className="group-hover:text-[var(--accent)]" />
-                          )}
-                        </button>
-                        
-                        <span className={cn(
-                          'text-xs flex-1 truncate transition-colors font-medium',
-                          task.status === 'done' ? 'text-[var(--text-tertiary)] line-through opacity-70' : 'text-[var(--text-primary)]'
-                        )}>
-                          {task.title}
-                        </span>
-
-                        {task.priority && (
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <button
+                            type="button"
+                            className={cn(
+                              "w-4 h-4 rounded flex items-center justify-center border transition-all shrink-0",
+                              task.status === 'done' 
+                                ? "bg-[var(--accent)] border-[var(--accent)] text-white" 
+                                : "border-[var(--border-strong)] bg-transparent hover:border-[var(--accent)]"
+                            )}
+                          >
+                            {task.status === 'done' && <Check size={11} className="stroke-[3]" />}
+                          </button>
                           <span className={cn(
-                            'text-[9px] px-1.5 py-0.5 rounded-[var(--radius-sm)] font-medium capitalize',
-                            task.priority === 'urgent' && 'bg-[var(--danger-dim)] text-[var(--danger)]',
-                            task.priority === 'high' && 'bg-[var(--warning-dim)] text-[var(--warning)]',
-                            task.priority === 'medium' && 'bg-[var(--accent-dim)] text-[var(--accent)]',
-                            task.priority === 'low' && 'bg-[var(--surface-overlay)] text-[var(--text-secondary)]',
+                            "text-xs truncate select-none transition-colors",
+                            task.status === 'done' 
+                              ? "line-through text-[var(--text-tertiary)] opacity-60" 
+                              : "text-[var(--text-primary)]"
                           )}>
-                            {task.priority}
+                            {task.title}
                           </span>
-                        )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {task.priority && (
+                            <span className={cn(
+                              "text-[10px] px-1.5 py-0.5 rounded capitalize font-medium",
+                              task.priority === 'urgent' && "bg-rose-500/15 text-rose-400",
+                              task.priority === 'high' && "bg-orange-500/15 text-orange-400",
+                              task.priority === 'medium' && "bg-amber-500/15 text-amber-400",
+                              task.priority === 'low' && "bg-blue-500/15 text-blue-400"
+                            )}>
+                              {task.priority}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     ))}
+
+                    {todayTasks.length > 5 && (
+                      <p 
+                        onClick={() => navigate('/tasks')}
+                        className="text-xs text-[var(--text-tertiary)] hover:text-[var(--accent)] transition-colors cursor-pointer pt-2 text-center"
+                      >
+                        +{todayTasks.length - 5} more tasks in Tasks
+                      </p>
+                    )}
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            {/* Today's Schedule Card */}
+            {/* Today's Schedule / Time Blocks Card */}
             <Card>
               <CardHeader className="flex-row items-center justify-between mb-2">
                 <CardTitle className="flex items-center gap-2">
-                  <Calendar size={15} className="text-amber-400" />
+                  <Calendar size={15} className="text-indigo-400" />
                   Today's Schedule
                 </CardTitle>
                 <button
                   onClick={() => navigate('/planner')}
-                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1"
+                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                 >
-                  Open Planner <ArrowRight size={12} />
+                  Open Planner
                 </button>
               </CardHeader>
               <CardContent>
                 {blocks.length === 0 ? (
-                  <div className="py-6 text-center">
-                    <p className="text-xs text-[var(--text-tertiary)] mb-2">No time blocks scheduled for today.</p>
-                    <Button size="sm" variant="ghost" onClick={() => navigate('/planner')}>
-                      Plan Day
-                    </Button>
+                  <div className="text-center py-6">
+                    <p className="text-xs text-[var(--text-tertiary)]">No time blocks scheduled for today.</p>
+                    <button
+                      onClick={() => navigate('/planner')}
+                      className="text-xs text-[var(--accent)] hover:underline mt-1 inline-block"
+                    >
+                      Plan your day
+                    </button>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {blocks.map((block) => (
                       <div 
-                        key={block.id} 
-                        className="flex items-center justify-between py-2 px-3 bg-[var(--surface-raised)] border border-[var(--border)] rounded-[var(--radius)] hover:border-[var(--border-strong)] transition-colors"
+                        key={block.id}
+                        className="flex items-center justify-between p-2.5 bg-[var(--surface-raised)] rounded-[var(--radius)] border border-[var(--border)] text-xs"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                          <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent)' }} />
-                          <span className="text-xs font-medium text-[var(--text-primary)] truncate">{block.title}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-semibold text-[var(--text-primary)] truncate">{block.title}</span>
+                          <span className="text-[10px] text-[var(--text-tertiary)] uppercase font-mono px-1 rounded bg-[var(--surface)] border border-[var(--border)]">
+                            {block.category}
+                          </span>
                         </div>
-                        <span className="text-[11px] text-[var(--text-tertiary)] font-mono shrink-0">
+                        <span className="text-xs text-[var(--text-secondary)] font-mono shrink-0">
                           {formatTime(block.startTime)} – {formatTime(block.endTime)}
                         </span>
                       </div>
@@ -337,15 +386,15 @@ export default function Dashboard() {
 
           </div>
 
-          {/* Right Column (Habits, Focus, Goals) */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
+          {/* Right Column (1 Col): Habits, Focus, Goal Carousel */}
+          <div className="space-y-6">
             
             {/* Habits Card */}
             <Card>
               <CardHeader className="flex-row items-center justify-between mb-2">
                 <CardTitle className="flex items-center gap-2">
                   <Activity size={15} className="text-emerald-400" />
-                  Daily Habits
+                  Habits
                 </CardTitle>
                 <button
                   onClick={() => navigate('/habits')}
@@ -355,129 +404,211 @@ export default function Dashboard() {
                 </button>
               </CardHeader>
               <CardContent>
-                {habitsWithStats.length === 0 ? (
-                  <p className="text-xs text-[var(--text-tertiary)] py-4 text-center">No habits tracked yet.</p>
+                {habits.length === 0 ? (
+                  <p className="text-xs text-[var(--text-tertiary)] py-2 text-center">No habits added yet.</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {habitsWithStats.slice(0, 4).map((habit) => {
                       const isDoneToday = completions.some(c => c.habitId === habit.id && c.date === todayStr);
-
                       return (
-                        <div 
-                          key={habit.id}
-                          className="flex items-center justify-between py-1 px-1 group"
-                        >
-                          <div 
-                            className="flex items-center gap-2 min-w-0 pr-2 cursor-pointer"
-                            onClick={() => toggleHabit(habit.id, todayStr)}
-                          >
-                            <button
-                              type="button"
-                              className={cn(
-                                "w-6 h-6 rounded-full flex items-center justify-center border transition-all shrink-0",
-                                isDoneToday 
-                                  ? "bg-[var(--accent)] border-[var(--accent)] text-white check-pop" 
-                                  : "border-[var(--border-strong)] text-[var(--text-tertiary)] hover:border-[var(--accent)]"
-                              )}
-                              style={isDoneToday ? { backgroundColor: habit.color || 'var(--accent)', borderColor: habit.color } : {}}
-                            >
-                              {isDoneToday ? <Check size={11} className="stroke-[3]" /> : null}
-                            </button>
-                            
-                            <span className={cn(
-                              'text-xs truncate transition-colors font-medium',
-                              isDoneToday ? 'text-[var(--text-tertiary)] line-through opacity-75' : 'text-[var(--text-primary)]'
-                            )}>
-                              {habit.name}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            {habit.currentStreak > 0 && (
-                              <span className="text-[10px] text-amber-400 flex items-center gap-0.5 font-medium">
-                                <Flame size={11} /> {habit.currentStreak}d
-                              </span>
+                      <div 
+                        key={habit.id}
+                        onClick={() => toggleHabit(habit.id, todayStr)}
+                        className="flex items-center justify-between p-2 rounded-[var(--radius-sm)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer group"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <button
+                            type="button"
+                            className={cn(
+                              "w-4 h-4 rounded-full flex items-center justify-center border transition-all shrink-0",
+                              isDoneToday
+                                ? "border-transparent text-white shadow-xs" 
+                                : "border-[var(--border-strong)] bg-transparent hover:border-[var(--accent)]"
                             )}
-                          </div>
+                            style={isDoneToday ? { backgroundColor: habit.color || 'var(--accent)' } : {}}
+                          >
+                            {isDoneToday && <Check size={11} className="stroke-[3]" />}
+                          </button>
+                          <span className={cn(
+                            "text-xs truncate select-none transition-colors",
+                            isDoneToday
+                              ? "text-[var(--text-secondary)] line-through opacity-75" 
+                              : "text-[var(--text-primary)]"
+                          )}>
+                            {habit.name}
+                          </span>
                         </div>
-                      );
-                    })}
+
+                        <div className="flex items-center gap-1 text-[10px] text-[var(--text-tertiary)] shrink-0 font-medium">
+                          {habit.currentStreak > 0 && (
+                            <span className="flex items-center gap-0.5 text-amber-400">
+                              <Flame size={11} /> {habit.currentStreak}d
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )})}
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            {/* Focus Card */}
+            {/* Focus Session Quick Card */}
             <Card>
               <CardHeader className="flex-row items-center justify-between mb-2">
                 <CardTitle className="flex items-center gap-2">
-                  <Timer size={15} className="text-indigo-400" />
-                  Focus & Flow
+                  <Timer size={15} className="text-amber-400" />
+                  Focus
                 </CardTitle>
-                {activeTimer.status === 'running' && (
-                  <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-[var(--accent-dim)] text-[var(--accent)] animate-pulse">
-                    Running
-                  </span>
-                )}
+                <button
+                  onClick={() => navigate('/focus')}
+                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  Timer
+                </button>
               </CardHeader>
               <CardContent>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-[var(--text-primary)]">
-                      {focusMinutesToday} minutes today
+                    <p className="text-lg font-bold text-[var(--text-primary)]">
+                      {focusMinutesToday} <span className="text-xs font-normal text-[var(--text-tertiary)]">mins today</span>
                     </p>
-                    <p className="text-[11px] text-[var(--text-tertiary)] mt-0.5">
-                      {todaySessions.length} sessions completed
+                    <p className="text-[11px] text-[var(--text-tertiary)]">
+                      {activeTimer.status === 'running' ? 'Active session in progress' : 'Ready to start deep work'}
                     </p>
                   </div>
                   <Button
                     size="sm"
+                    variant={activeTimer.status === 'running' ? 'secondary' : 'primary'}
                     onClick={() => navigate('/focus')}
-                    icon={activeTimer.status === 'running' ? <Pause size={13} /> : <Play size={13} className="fill-current" />}
+                    icon={activeTimer.status === 'running' ? <Pause size={13} /> : <Play size={13} />}
                   >
-                    {activeTimer.status === 'running' ? 'Resume Session' : 'Start Focus'}
+                    {activeTimer.status === 'running' ? 'View' : 'Start'}
                   </Button>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Goals Card */}
-            <Card>
+            {/* Goals Carousel Card */}
+            <Card className="group relative transition-all">
               <CardHeader className="flex-row items-center justify-between mb-2">
-                <CardTitle className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
                   <Target size={15} className="text-rose-400" />
-                  Top Goal
-                </CardTitle>
-                <button
-                  onClick={() => navigate('/goals')}
-                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-                >
-                  View all
-                </button>
-              </CardHeader>
-              <CardContent>
-                {activeGoals.length > 0 ? (
-                  <div>
-                    <div className="flex justify-between items-baseline mb-1.5">
-                      <span className="text-xs font-medium text-[var(--text-primary)] truncate">
-                        {activeGoals[0].title}
-                      </span>
-                      <span className="text-xs text-[var(--text-tertiary)] font-mono">
-                        {getGoalProgress(activeGoals[0].milestones)}%
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full bg-[var(--surface-raised)] rounded-full overflow-hidden mb-2">
-                      <div 
-                        className="h-full bg-[var(--accent)] transition-all duration-500"
-                        style={{ width: `${getGoalProgress(activeGoals[0].milestones)}%` }}
-                      />
-                    </div>
-                    <span className="text-[10px] text-[var(--text-tertiary)]">
-                      {activeGoals[0].milestones.filter(m => m.completed).length}/{activeGoals[0].milestones.length} milestones complete
+                  <CardTitle className="text-sm font-medium">Goals</CardTitle>
+                  {activeGoals.length > 1 && (
+                    <span className="text-[11px] font-mono text-[var(--text-tertiary)] bg-[var(--surface-raised)] px-1.5 py-0.5 rounded border border-[var(--border)]">
+                      {safeGoalIndex + 1} / {activeGoals.length}
                     </span>
+                  )}
+                </div>
+                
+                <div className="flex items-center gap-1.5">
+                  {activeGoals.length > 1 && (
+                    <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <button
+                        onClick={handlePrevGoal}
+                        className="h-6 w-6 rounded flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition-colors"
+                        title="Previous goal"
+                        aria-label="Previous goal"
+                      >
+                        <ChevronLeft size={13} />
+                      </button>
+                      <button
+                        onClick={handleNextGoal}
+                        className="h-6 w-6 rounded flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition-colors"
+                        title="Next goal"
+                        aria-label="Next goal"
+                      >
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    onClick={() => navigate('/goals')}
+                    className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors ml-1"
+                  >
+                    View all
+                  </button>
+                </div>
+              </CardHeader>
+              
+              <CardContent>
+                {currentGoal ? (
+                  <div className="space-y-3">
+                    {/* Goal header & progress */}
+                    <div>
+                      <div className="flex justify-between items-baseline mb-1.5">
+                        <span 
+                          onClick={() => navigate('/goals')}
+                          className="text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors cursor-pointer truncate pr-2"
+                        >
+                          {currentGoal.title}
+                        </span>
+                        <span className="text-xs text-[var(--text-tertiary)] font-mono shrink-0">
+                          {getGoalProgress(currentGoal.milestones)}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full bg-[var(--surface-raised)] rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-[var(--accent)] transition-all duration-500"
+                          style={{ width: `${getGoalProgress(currentGoal.milestones)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Milestones checklist */}
+                    {currentGoal.milestones && currentGoal.milestones.length > 0 && (
+                      <div className="space-y-1.5 pt-1 border-t border-[var(--border)]/60">
+                        <div className="flex items-center justify-between text-[10px] text-[var(--text-tertiary)] uppercase tracking-wider font-semibold mb-1">
+                          <span>Milestones</span>
+                          <span>
+                            {currentGoal.milestones.filter(m => m.completed).length}/{currentGoal.milestones.length}
+                          </span>
+                        </div>
+
+                        {currentGoal.milestones.slice(0, 3).map((m) => (
+                          <div 
+                            key={m.id}
+                            onClick={() => toggleMilestone(currentGoal.id, m.id)}
+                            className="flex items-center gap-2 py-1 px-1.5 rounded-[var(--radius-sm)] hover:bg-[var(--surface-raised)] transition-colors cursor-pointer group/m"
+                          >
+                            <button
+                              type="button"
+                              className={cn(
+                                "w-3.5 h-3.5 rounded flex items-center justify-center border transition-all shrink-0",
+                                m.completed 
+                                  ? "bg-[var(--accent)] border-[var(--accent)] text-white" 
+                                  : "border-[var(--border-strong)] bg-transparent hover:border-[var(--accent)]"
+                              )}
+                            >
+                              {m.completed && <Check size={10} className="stroke-[3]" />}
+                            </button>
+                            <span className={cn(
+                              "text-xs truncate select-none transition-colors",
+                              m.completed 
+                                ? "line-through text-[var(--text-tertiary)] opacity-75" 
+                                : "text-[var(--text-secondary)] group-hover/m:text-[var(--text-primary)]"
+                            )}>
+                              {m.title}
+                            </span>
+                          </div>
+                        ))}
+
+                        {currentGoal.milestones.length > 3 && (
+                          <p 
+                            onClick={() => navigate('/goals')}
+                            className="text-[11px] text-[var(--text-tertiary)] hover:text-[var(--accent)] transition-colors cursor-pointer pt-0.5 text-right"
+                          >
+                            +{currentGoal.milestones.length - 3} more milestones
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--text-tertiary)] py-2 text-center">No active goals. Set a goal to track progress.</p>
+                  <p className="text-xs text-[var(--text-tertiary)] py-2 text-center">
+                    No active goals. Set a goal to track progress.
+                  </p>
                 )}
               </CardContent>
             </Card>

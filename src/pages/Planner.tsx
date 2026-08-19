@@ -1,6 +1,6 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { generateUUID } from '../lib/utils';
-import { ChevronLeft, ChevronRight, Plus, Trash2, Clock } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Trash2, Check, Sparkles } from 'lucide-react';
 import { format, startOfWeek, addDays, subDays, isToday, parseISO, addWeeks, subWeeks } from 'date-fns';
 
 import { PageShell } from '../components/layout/PageShell';
@@ -10,6 +10,7 @@ import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { usePlannerStore } from '../stores/usePlannerStore';
+import { useHabitStore } from '../stores/useHabitStore';
 import { TIME_BLOCK_CATEGORIES, PLANNER_START_HOUR, PLANNER_END_HOUR } from '../lib/constants';
 import { cn } from '../lib/utils';
 import type { TimeBlock, TimeBlockCategory } from '../types';
@@ -19,7 +20,7 @@ const SNAP_MINUTES = 15; // 15-minute snapping
 
 function timeToMinutes(timeStr: string): number {
   const [h, m] = timeStr.split(':').map(Number);
-  return h * 60 + m;
+  return (h || 0) * 60 + (m || 0);
 }
 
 function minutesToTime(totalMins: number): string {
@@ -54,8 +55,19 @@ interface DragState {
 }
 
 export default function Planner() {
-  const { timeBlocks, addTimeBlock, updateTimeBlock, deleteTimeBlock } = usePlannerStore();
+  const { 
+    addTimeBlock, 
+    updateTimeBlock, 
+    deleteTimeBlock, 
+    setHabitOverride, 
+    deleteHabitOccurrence,
+    getMergedBlocksForDate 
+  } = usePlannerStore();
   
+  const habits = useHabitStore(state => state.habits);
+  const completions = useHabitStore(state => state.completions);
+  const toggleCompletion = useHabitStore(state => state.toggleCompletion);
+
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   
@@ -111,7 +123,11 @@ export default function Planner() {
 
   const handleDelete = () => {
     if (selectedBlock) {
-      deleteTimeBlock(selectedBlock.id);
+      if (selectedBlock.isHabit && selectedBlock.habitId) {
+        deleteHabitOccurrence(selectedBlock.habitId, selectedBlock.date);
+      } else {
+        deleteTimeBlock(selectedBlock.id);
+      }
       setIsModalOpen(false);
       setSelectedBlock(null);
     }
@@ -129,8 +145,6 @@ export default function Planner() {
     }
     return `${format(weekStart, 'MMM d')} – ${format(weekEnd, 'MMM d, yyyy')}`;
   };
-
-  // --- Drag and Resize Pointer Handlers ---
 
   const handleStartMove = (block: TimeBlock, e: React.PointerEvent) => {
     e.stopPropagation();
@@ -203,28 +217,25 @@ export default function Planner() {
       const pointerContentY = (e.clientY - containerRect.top) + scrollEl.scrollTop;
 
       if (dragState.type === 'move') {
-        // Compute the block's top position directly from cursor and grab offset
         const blockTopY = pointerContentY - dragState.grabOffsetY;
         const minutesFromStartHour = (blockTopY / HOUR_HEIGHT) * 60;
         const snappedMinutes = Math.round(minutesFromStartHour / SNAP_MINUTES) * SNAP_MINUTES;
 
         let newStartMins = PLANNER_START_HOUR * 60 + snappedMinutes;
-        // Clamp within planner limits
         newStartMins = Math.max(
           PLANNER_START_HOUR * 60,
           Math.min((PLANNER_END_HOUR + 1) * 60 - dragState.durationMinutes, newStartMins)
         );
         const newEndMins = newStartMins + dragState.durationMinutes;
 
-        // Calculate horizontal date shift based on column under cursor
         let targetDate = dragState.originalBlock.date;
-        if (!isMobile) {
-          const colAreaWidth = containerRect.width - 56; // 56px time gutter
-          const colWidth = colAreaWidth / days.length;
-          const pointerXInCols = (e.clientX - containerRect.left) - 56;
-          const targetDayIdx = Math.max(0, Math.min(days.length - 1, Math.floor(pointerXInCols / colWidth)));
-          if (days[targetDayIdx]) {
-            targetDate = format(days[targetDayIdx], 'yyyy-MM-dd');
+        if (!isMobile && gridContainerRef.current) {
+          const gridRect = gridContainerRef.current.getBoundingClientRect();
+          const pointerGridX = e.clientX - gridRect.left;
+          const colWidth = gridRect.width / days.length;
+          const colIndex = Math.max(0, Math.min(days.length - 1, Math.floor(pointerGridX / colWidth)));
+          if (days[colIndex]) {
+            targetDate = format(days[colIndex], 'yyyy-MM-dd');
           }
         }
 
@@ -258,11 +269,24 @@ export default function Planner() {
 
     const handlePointerUp = () => {
       if (dragState) {
-        updateTimeBlock(dragState.blockId, {
-          date: dragState.currentDate,
-          startTime: dragState.currentStartTime,
-          endTime: dragState.currentEndTime,
-        });
+        if (dragState.originalBlock.isHabit || dragState.blockId.startsWith('habit-')) {
+          const habitId = dragState.originalBlock.habitId!;
+          setHabitOverride({
+            id: generateUUID(),
+            habitId,
+            date: dragState.currentDate,
+            originalDate: dragState.originalBlock.date,
+            startTime: dragState.currentStartTime,
+            endTime: dragState.currentEndTime,
+            createdAt: new Date().toISOString(),
+          });
+        } else {
+          updateTimeBlock(dragState.blockId, {
+            date: dragState.currentDate,
+            startTime: dragState.currentStartTime,
+            endTime: dragState.currentEndTime,
+          });
+        }
       }
       setDragState(null);
     };
@@ -273,7 +297,7 @@ export default function Planner() {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [dragState, days, isMobile, updateTimeBlock]);
+  }, [dragState, days, isMobile, updateTimeBlock, setHabitOverride]);
 
   return (
     <PageShell
@@ -304,84 +328,80 @@ export default function Planner() {
             </button>
           </div>
           <Button 
+            size="sm" 
             onClick={() => {
+              setSelectedBlock(null);
               setDraftDate(format(currentDate, 'yyyy-MM-dd'));
               setDraftStartHour(9);
-              setSelectedBlock(null);
               setIsModalOpen(true);
             }}
-            size="sm"
-            icon={<Plus size={16} />}
           >
             Add Block
           </Button>
         </div>
       }
     >
-      {/* Calendar Grid Container */}
       <div 
-        ref={gridContainerRef}
-        className="bg-[var(--surface)] rounded-[var(--radius-lg)] border border-[var(--border)] overflow-hidden flex flex-col min-h-[580px] h-[calc(100vh-210px)] select-none"
+        ref={scrollContainerRef}
+        className="bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-lg)] overflow-y-auto max-h-[calc(100vh-190px)] shadow-xs select-none relative custom-scrollbar"
       >
-        {/* Grid Day Headers */}
-        <div className="flex border-b border-[var(--border)] bg-[var(--bg-subtle)] shrink-0">
-          <div className="w-14 shrink-0 flex items-center justify-center border-r border-[var(--border)]">
-            <Clock size={13} className="text-[var(--text-tertiary)]" />
+        <div className="sticky top-0 z-30 flex bg-[var(--surface)] border-b border-[var(--border)] shadow-xs">
+          <div className="w-14 sm:w-16 border-r border-[var(--border)] shrink-0 bg-[var(--surface)]" />
+          <div className="flex-1 flex">
+            {days.map((day) => {
+              const isDayToday = isToday(day);
+              return (
+                <div 
+                  key={day.toISOString()} 
+                  className={cn(
+                    "flex-1 py-2.5 px-1 text-center border-r border-[var(--border)] last:border-r-0",
+                    isDayToday && "bg-[var(--accent-dim)]/40"
+                  )}
+                >
+                  <p className={cn(
+                    "text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider",
+                    isDayToday ? "text-[var(--accent)]" : "text-[var(--text-tertiary)]"
+                  )}>
+                    {format(day, 'EEE')}
+                  </p>
+                  <p className={cn(
+                    "text-sm sm:text-base font-bold mt-0.5 inline-flex items-center justify-center h-6 w-6 sm:h-7 sm:w-7 rounded-full",
+                    isDayToday ? "bg-[var(--accent)] text-white" : "text-[var(--text-primary)]"
+                  )}>
+                    {format(day, 'd')}
+                  </p>
+                </div>
+              );
+            })}
           </div>
-          {days.map(day => {
-            const isDayToday = isToday(day);
-            return (
-              <div 
-                key={day.toISOString()} 
-                className={cn(
-                  "flex-1 py-2.5 px-1 text-center border-r border-[var(--border)] last:border-r-0 transition-colors",
-                  isDayToday && "bg-[var(--accent-dim)]/15"
-                )}
-              >
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] mb-0.5">
-                  {format(day, 'EEE')}
-                </div>
-                <div className={cn(
-                  "text-sm font-semibold mx-auto w-6 h-6 flex items-center justify-center rounded-full transition-colors",
-                  isDayToday ? "bg-[var(--accent)] text-white shadow-xs" : "text-[var(--text-primary)]"
-                )}>
-                  {format(day, 'd')}
-                </div>
-              </div>
-            );
-          })}
         </div>
-        
-        {/* Scrollable Time Grid */}
-        <div ref={scrollContainerRef} className="flex flex-1 overflow-y-auto custom-scrollbar relative bg-[var(--bg)]">
-          {/* Time Gutter */}
+
+        <div className="flex relative">
           <div 
-            className="w-14 bg-[var(--bg-subtle)] border-r border-[var(--border)] shrink-0 pt-0 z-10 select-none"
+            className="w-14 sm:w-16 border-r border-[var(--border)] shrink-0 bg-[var(--surface)]/50 select-none"
             style={{ height: `${hours.length * HOUR_HEIGHT}px`, minHeight: '100%' }}
           >
-            {hours.map(hour => (
+            {hours.map((hour) => (
               <div 
                 key={hour} 
-                className="relative text-right pr-2.5 text-[10px] font-medium text-[var(--text-tertiary)] shrink-0 select-none" 
+                className="text-[10px] sm:text-[11px] font-medium text-[var(--text-tertiary)] text-right pr-2 sm:pr-3 -translate-y-2 shrink-0 select-none"
                 style={{ height: `${HOUR_HEIGHT}px` }}
               >
-                <span className="absolute -top-2 right-2">
-                  {hour === 12 ? '12 PM' : hour > 12 ? `${hour - 12} PM` : `${hour} AM`}
-                </span>
+                {hour === 12 ? '12 PM' : hour > 12 ? `${hour - 12} PM` : `${hour} AM`}
               </div>
             ))}
           </div>
-          
-          {/* Day Columns */}
+
           <div 
-            className="flex flex-1 relative bg-[var(--bg)]"
+            ref={gridContainerRef} 
+            className="flex-1 flex relative"
             style={{ height: `${hours.length * HOUR_HEIGHT}px`, minHeight: '100%' }}
           >
             {days.map((day) => {
               const dayStr = format(day, 'yyyy-MM-dd');
               
-              // Filter blocks belonging to this day, accounting for active drag relocation
-              const dayBlocks = timeBlocks.filter(b => {
+              const rawBlocks = getMergedBlocksForDate(day, habits);
+              const dayBlocks = rawBlocks.filter(b => {
                 if (dragState && dragState.blockId === b.id) {
                   return dragState.currentDate === dayStr;
                 }
@@ -399,7 +419,6 @@ export default function Planner() {
                   )}
                   style={{ height: `${hours.length * HOUR_HEIGHT}px`, minHeight: '100%' }}
                 >
-                  {/* Hour Slot Background Click Targets */}
                   {hours.map(hour => (
                     <div 
                       key={hour} 
@@ -409,7 +428,6 @@ export default function Planner() {
                     />
                   ))}
                   
-                  {/* Rendered Time Blocks */}
                   {dayBlocks.map(block => {
                     const isDraggingThis = dragState?.blockId === block.id;
                     const displayStartTime = isDraggingThis ? dragState.currentStartTime : block.startTime;
@@ -425,6 +443,8 @@ export default function Planner() {
                     if (startOffset < 0 || height <= 0) return null;
                     
                     const theme = getCategoryTheme(block.category);
+                    const blockColor = block.isHabit ? (block.habitColor || '#6366f1') : theme.color;
+                    const isHabitDone = block.isHabit && block.habitId && completions.some(c => c.habitId === block.habitId && c.date === block.date);
                     
                     return (
                       <div
@@ -433,17 +453,17 @@ export default function Planner() {
                         onClick={(e) => handleBlockClick(block, e)}
                         className={cn(
                           "time-block absolute left-1 right-1 rounded-[var(--radius-sm)] cursor-grab active:cursor-grabbing select-none transition-all px-2.5 py-1.5 z-20 group border-l-3 shadow-xs",
-                          isDraggingThis ? "opacity-95 ring-2 ring-[var(--accent)] z-30 shadow-xl" : "hover:ring-1"
+                          isDraggingThis ? "opacity-95 ring-2 ring-[var(--accent)] z-30 shadow-xl" : "hover:ring-1 hover:ring-[var(--border-focus)]",
+                          block.isHabit && "border-dashed"
                         )}
                         style={{
                           top: `${startOffset}px`,
                           height: `${height}px`,
-                          backgroundColor: `${theme.color}1E`,
-                          borderLeftColor: theme.color,
-                          color: theme.color,
+                          backgroundColor: `${blockColor}1E`,
+                          borderLeftColor: blockColor,
+                          color: blockColor,
                         }}
                       >
-                        {/* Live Tooltip while dragging/resizing */}
                         {isDraggingThis && (
                           <div className="absolute -top-7 left-0 right-0 bg-[var(--surface-raised)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-[var(--radius-sm)] py-0.5 px-2 text-[10px] font-semibold text-center shadow-lg pointer-events-none whitespace-nowrap z-40">
                             {formatDisplayTime(displayStartTime)} – {formatDisplayTime(displayEndTime)}
@@ -452,18 +472,30 @@ export default function Planner() {
                         )}
 
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-semibold truncate leading-tight">
+                          <span className={cn(
+                            "text-xs font-semibold truncate leading-tight flex items-center gap-1",
+                            isHabitDone && "line-through opacity-75"
+                          )}>
+                            {isHabitDone && <Check size={11} className="stroke-[3] text-emerald-400 shrink-0" />}
                             {block.title}
                           </span>
+
+                          {block.isHabit && (
+                            <span className="text-[9px] uppercase font-bold tracking-wider px-1 py-0.5 rounded bg-[var(--surface-raised)] text-[var(--text-secondary)] shrink-0 border border-[var(--border)]">
+                              Habit
+                            </span>
+                          )}
                         </div>
                         
                         {height >= 36 && (
-                          <div className="text-[10px] opacity-80 mt-0.5 truncate font-medium">
-                            {formatDisplayTime(displayStartTime)} – {formatDisplayTime(displayEndTime)}
+                          <div className="text-[10px] opacity-80 mt-0.5 truncate font-medium flex items-center justify-between">
+                            <span>{formatDisplayTime(displayStartTime)} – {formatDisplayTime(displayEndTime)}</span>
+                            {block.isOverridden && (
+                              <span className="text-[9px] italic opacity-75">Adjusted</span>
+                            )}
                           </div>
                         )}
 
-                        {/* Bottom Resize Handle */}
                         <div
                           onPointerDown={(e) => handleStartResize(block, e)}
                           className="absolute bottom-0 left-0 right-0 h-3 cursor-ns-resize flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white/15 rounded-b-[var(--radius-sm)]"
@@ -481,7 +513,6 @@ export default function Planner() {
         </div>
       </div>
 
-      {/* Time Block Form Modal */}
       {isModalOpen && (
         <TimeBlockFormModal
           isOpen={isModalOpen}
@@ -489,8 +520,25 @@ export default function Planner() {
           initialData={selectedBlock}
           draftDate={draftDate}
           draftStartHour={draftStartHour}
+          isHabit={selectedBlock?.isHabit}
+          isHabitDone={selectedBlock?.isHabit && selectedBlock.habitId && completions.some(c => c.habitId === selectedBlock.habitId && c.date === selectedBlock.date)}
+          onToggleHabitComplete={() => {
+            if (selectedBlock?.habitId) {
+              toggleCompletion(selectedBlock.habitId, selectedBlock.date);
+            }
+          }}
           onSave={(data: any) => {
-            if (selectedBlock) {
+            if (selectedBlock?.isHabit && selectedBlock.habitId) {
+              setHabitOverride({
+                id: generateUUID(),
+                habitId: selectedBlock.habitId,
+                date: data.date,
+                originalDate: selectedBlock.date,
+                startTime: data.startTime,
+                endTime: data.endTime,
+                createdAt: new Date().toISOString(),
+              });
+            } else if (selectedBlock) {
               updateTimeBlock(selectedBlock.id, data);
             } else {
               addTimeBlock({
@@ -505,19 +553,33 @@ export default function Planner() {
         />
       )}
 
-      {/* Delete Confirmation */}
       <ConfirmDialog
         isOpen={isDeleteDialogOpen}
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={handleDelete}
-        title="Delete Scheduled Block"
-        message="Are you sure you want to remove this time block from your calendar?"
+        title={selectedBlock?.isHabit ? "Remove Habit Occurrence" : "Delete Scheduled Block"}
+        message={
+          selectedBlock?.isHabit 
+            ? `Remove the occurrence of "${selectedBlock.title}" for ${selectedBlock.date}? The base habit schedule for other days will remain intact.`
+            : "Are you sure you want to remove this time block from your calendar?"
+        }
       />
     </PageShell>
   );
 }
 
-function TimeBlockFormModal({ isOpen, onClose, initialData, draftDate, draftStartHour, onSave, onDelete }: any) {
+function TimeBlockFormModal({ 
+  isOpen, 
+  onClose, 
+  initialData, 
+  draftDate, 
+  draftStartHour, 
+  isHabit,
+  isHabitDone,
+  onToggleHabitComplete,
+  onSave, 
+  onDelete 
+}: any) {
   const [title, setTitle] = useState(initialData?.title || '');
   const [category, setCategory] = useState<TimeBlockCategory>(initialData?.category || 'deep-work');
   const [date, setDate] = useState(initialData?.date || draftDate);
@@ -530,7 +592,8 @@ function TimeBlockFormModal({ isOpen, onClose, initialData, draftDate, draftStar
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !date || !startTime || !endTime) return;
+    if (!date || !startTime || !endTime) return;
+    if (!isHabit && !title.trim()) return;
     
     if (startTime >= endTime) {
       alert("End time must be after start time");
@@ -543,23 +606,63 @@ function TimeBlockFormModal({ isOpen, onClose, initialData, draftDate, draftStar
   const categoryOptions = TIME_BLOCK_CATEGORIES.map(c => ({ value: c.value, label: c.label }));
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={initialData ? "Edit Time Block" : "New Time Block"} size="sm">
+    <Modal 
+      isOpen={isOpen} 
+      onClose={onClose} 
+      title={isHabit ? "Habit Occurrence" : initialData ? "Edit Time Block" : "New Time Block"} 
+      size="sm"
+    >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 pt-1">
-        <Input 
-          label="Block Title" 
-          value={title} 
-          onChange={e => setTitle(e.target.value)} 
-          placeholder="e.g. Deep Work: Code Review"
-          required
-          autoFocus
-        />
-        
-        <Select 
-          label="Category" 
-          value={category} 
-          onChange={e => setCategory(e.target.value as TimeBlockCategory)}
-          options={categoryOptions}
-        />
+        {isHabit ? (
+          <div className="p-3 bg-[var(--surface-raised)] rounded-[var(--radius)] border border-[var(--border)] space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                <Sparkles size={14} className="text-[var(--accent)]" /> {initialData.title}
+              </span>
+              <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--accent-dim)] text-[var(--accent)]">
+                Recurring Habit
+              </span>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Modifying this occurrence will only override this specific date ({date}). Other scheduled occurrences will stay at their default time.
+            </p>
+            
+            <div className="pt-2 flex items-center justify-between border-t border-[var(--border)]">
+              <span className="text-xs font-medium text-[var(--text-tertiary)]">Status for {format(parseISO(date), 'MMM d')}:</span>
+              <button
+                type="button"
+                onClick={onToggleHabitComplete}
+                className={cn(
+                  "px-2.5 py-1 text-xs font-medium rounded-[var(--radius-sm)] border flex items-center gap-1 transition-colors",
+                  isHabitDone 
+                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400" 
+                    : "bg-[var(--surface)] border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                <Check size={12} className={cn(isHabitDone ? "text-emerald-400" : "opacity-40")} />
+                {isHabitDone ? 'Completed' : 'Mark Done'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <Input 
+              label="Block Title" 
+              value={title} 
+              onChange={e => setTitle(e.target.value)} 
+              placeholder="e.g. Deep Work: Code Review"
+              required
+              autoFocus
+            />
+            
+            <Select 
+              label="Category" 
+              value={category} 
+              onChange={e => setCategory(e.target.value as TimeBlockCategory)}
+              options={categoryOptions}
+            />
+          </>
+        )}
         
         <Input 
           label="Date" 
@@ -589,14 +692,16 @@ function TimeBlockFormModal({ isOpen, onClose, initialData, draftDate, draftStar
         <div className="flex justify-between items-center pt-4 mt-2 border-t border-[var(--border)]">
           {initialData ? (
             <Button type="button" variant="danger" size="sm" onClick={onDelete} icon={<Trash2 size={14} />}>
-              Delete
+              {isHabit ? "Remove Occurrence" : "Delete"}
             </Button>
           ) : (
             <div />
           )}
           <div className="flex gap-2">
             <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
-            <Button type="submit" size="sm">Save Block</Button>
+            <Button type="submit" size="sm">
+              {isHabit ? "Save Override" : "Save Block"}
+            </Button>
           </div>
         </div>
       </form>

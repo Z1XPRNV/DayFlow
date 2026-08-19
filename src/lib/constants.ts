@@ -1,4 +1,4 @@
-import type { TaskPriority, TaskCategory, TaskStatus, GoalCategory, GoalStatus, TimeBlockCategory, HabitFrequency } from '../types';
+import type { TaskPriority, TaskCategory, TaskStatus, GoalCategory, GoalStatus, TimeBlockCategory, HabitFrequency, HabitDurationPreset } from '../types';
 
 // ===== Task =====
 export const TASK_PRIORITIES: { value: TaskPriority; label: string; color: string }[] = [
@@ -56,6 +56,24 @@ export const HABIT_FREQUENCIES: { value: HabitFrequency; label: string }[] = [
   { value: 'weekdays', label: 'Weekdays' },
   { value: 'weekends', label: 'Weekends' },
   { value: 'custom', label: 'Custom days' },
+];
+
+export const HABIT_DURATION_PRESETS: { value: HabitDurationPreset; label: string; days: number | null }[] = [
+  { value: '7d', label: '7 days', days: 7 },
+  { value: '15d', label: '15 days', days: 15 },
+  { value: '30d', label: '30 days', days: 30 },
+  { value: '3m', label: '3 months', days: 90 },
+  { value: '1y', label: '1 year', days: 365 },
+  { value: 'none', label: 'No end date', days: null },
+  { value: 'custom', label: 'Custom', days: null },
+];
+
+export const HABIT_SCHEDULE_DURATIONS: { value: number; label: string }[] = [
+  { value: 15, label: '15 min' },
+  { value: 30, label: '30 min' },
+  { value: 45, label: '45 min' },
+  { value: 60, label: '1 hour' },
+  { value: 90, label: '1.5 hours' },
 ];
 
 export const HABIT_ICONS = [

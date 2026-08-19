@@ -39,10 +39,17 @@ function dbToHabit(row: any): Habit {
   return {
     id: row.id,
     name: row.name,
-    icon: row.icon,
-    color: row.color,
-    frequency: row.frequency,
+    description: row.description || '',
+    icon: row.icon || 'Target',
+    color: row.color || '#6366f1',
+    frequency: row.frequency || 'daily',
     targetDays: row.target_days || [0, 1, 2, 3, 4, 5, 6],
+    startDate: row.start_date || (row.created_at ? row.created_at.split('T')[0] : new Date().toISOString().split('T')[0]),
+    endDate: row.end_date || null,
+    durationPreset: row.duration_preset || (row.end_date ? 'custom' : 'none'),
+    preferredTime: row.preferred_time || null,
+    durationMinutes: row.duration_minutes || 45,
+    addToPlanner: row.add_to_planner ?? (!!row.preferred_time),
     createdAt: row.created_at,
   };
 }
@@ -99,6 +106,9 @@ export const useHabitStore = create<HabitState>((set, get) => ({
     const newHabit: Habit = {
       ...habit,
       id: habitId,
+      startDate: habit.startDate || new Date().toISOString().split('T')[0],
+      durationMinutes: habit.durationMinutes || 45,
+      addToPlanner: habit.addToPlanner ?? (!!habit.preferredTime),
       createdAt: habit.createdAt || new Date().toISOString(),
     };
 
@@ -108,7 +118,7 @@ export const useHabitStore = create<HabitState>((set, get) => ({
 
     if (user) {
       try {
-        const { error } = await supabase.from('habits').insert({
+        const payload: any = {
           id: newHabit.id,
           user_id: user.id,
           name: newHabit.name,
@@ -117,12 +127,40 @@ export const useHabitStore = create<HabitState>((set, get) => ({
           frequency: newHabit.frequency,
           target_days: newHabit.targetDays,
           created_at: newHabit.createdAt,
-        });
+        };
+        if (newHabit.description !== undefined) payload.description = newHabit.description;
+        if (newHabit.startDate !== undefined) payload.start_date = newHabit.startDate;
+        if (newHabit.endDate !== undefined) payload.end_date = newHabit.endDate;
+        if (newHabit.durationPreset !== undefined) payload.duration_preset = newHabit.durationPreset;
+        if (newHabit.preferredTime !== undefined) payload.preferred_time = newHabit.preferredTime;
+        if (newHabit.durationMinutes !== undefined) payload.duration_minutes = newHabit.durationMinutes;
+        if (newHabit.addToPlanner !== undefined) payload.add_to_planner = newHabit.addToPlanner;
+
+        const { error } = await supabase.from('habits').insert(payload);
 
         if (error) {
           console.error('CRITICAL: Supabase habits.insert failed:', error.message, error.details, error.hint);
-          set((state) => ({ habits: state.habits.filter((h) => h.id !== newHabit.id) }));
-          throw new Error(`Failed to save habit to database: ${error.message}`);
+          // Retry with core fields only if extended columns don't exist yet in remote schema
+          if (error.message.includes('column') || error.code === '42703') {
+            const fallbackPayload = {
+              id: newHabit.id,
+              user_id: user.id,
+              name: newHabit.name,
+              icon: newHabit.icon,
+              color: newHabit.color,
+              frequency: newHabit.frequency,
+              target_days: newHabit.targetDays,
+              created_at: newHabit.createdAt,
+            };
+            const { error: fbErr } = await supabase.from('habits').insert(fallbackPayload);
+            if (fbErr) {
+              set((state) => ({ habits: state.habits.filter((h) => h.id !== newHabit.id) }));
+              throw new Error(`Failed to save habit to database: ${fbErr.message}`);
+            }
+          } else {
+            set((state) => ({ habits: state.habits.filter((h) => h.id !== newHabit.id) }));
+            throw new Error(`Failed to save habit to database: ${error.message}`);
+          }
         }
       } catch (err) {
         console.error('Error adding habit to Supabase:', err);
@@ -143,15 +181,32 @@ export const useHabitStore = create<HabitState>((set, get) => ({
       try {
         const dbUpdates: any = {};
         if (updates.name !== undefined) dbUpdates.name = updates.name;
+        if (updates.description !== undefined) dbUpdates.description = updates.description;
         if (updates.icon !== undefined) dbUpdates.icon = updates.icon;
         if (updates.color !== undefined) dbUpdates.color = updates.color;
         if (updates.frequency !== undefined) dbUpdates.frequency = updates.frequency;
         if (updates.targetDays !== undefined) dbUpdates.target_days = updates.targetDays;
+        if (updates.startDate !== undefined) dbUpdates.start_date = updates.startDate;
+        if (updates.endDate !== undefined) dbUpdates.end_date = updates.endDate;
+        if (updates.durationPreset !== undefined) dbUpdates.duration_preset = updates.durationPreset;
+        if (updates.preferredTime !== undefined) dbUpdates.preferred_time = updates.preferredTime;
+        if (updates.durationMinutes !== undefined) dbUpdates.duration_minutes = updates.durationMinutes;
+        if (updates.addToPlanner !== undefined) dbUpdates.add_to_planner = updates.addToPlanner;
 
         const { error } = await supabase.from('habits').update(dbUpdates).eq('id', id);
         if (error) {
           console.error('CRITICAL: Supabase habits.update failed:', error.message);
-          set({ habits: previousHabits });
+          if (error.message.includes('column') || error.code === '42703') {
+            const fallbackUpdates: any = {};
+            if (updates.name !== undefined) fallbackUpdates.name = updates.name;
+            if (updates.icon !== undefined) fallbackUpdates.icon = updates.icon;
+            if (updates.color !== undefined) fallbackUpdates.color = updates.color;
+            if (updates.frequency !== undefined) fallbackUpdates.frequency = updates.frequency;
+            if (updates.targetDays !== undefined) fallbackUpdates.target_days = updates.targetDays;
+            await supabase.from('habits').update(fallbackUpdates).eq('id', id);
+          } else {
+            set({ habits: previousHabits });
+          }
         }
       } catch (err) {
         console.error('Error updating habit in Supabase:', err);
