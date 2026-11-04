@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import { useEffect } from 'react';
+import { Analytics as VercelAnalytics } from '@vercel/analytics/react';
 import { useAppStore } from './stores/useAppStore';
 import { useAuthStore } from './stores/useAuthStore';
 import { useTaskStore } from './stores/useTaskStore';
@@ -138,6 +139,7 @@ export default function App() {
           }
         />
       </Routes>
+      <VercelAnalytics />
     </ErrorBoundary>
   );
 }
